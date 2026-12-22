@@ -157,7 +157,7 @@ Se publican dos versiones, ambas **x86_64**:
 
 | Versión | Tamaño | Librerías | Recomendada para |
 |---|---|---|---|
-| `OnOffScreens_3.0.0_amd64-full.AppImage` | ~100 MB | Incluye GTK y WebKitGTK; bandeja integrada | Cualquier distro; la opción segura |
+| `OnOffScreens_3.0.0_amd64-full.AppImage` | ~80 MB | Incluye GTK y WebKitGTK; bandeja integrada | Cualquier distro; la opción segura |
 | `OnOffScreens_3.0.0_amd64-portable.AppImage` | ~3,5 MB | Usa GTK/WebKitGTK del sistema; bandeja integrada | Arch/CachyOS y sistemas actualizados |
 
 Las releases oficiales se compilan en **Ubuntu 22.04**, así que necesitan como

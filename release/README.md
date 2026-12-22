@@ -35,7 +35,7 @@ Dos versiones para **x86_64**, ambas generadas desde el mismo código:
 
 | Versión | Tamaño | Librerías | Recomendada para |
 |---|---|---|---|
-| `OnOffScreens_3.0.0_amd64-full.AppImage` | ~100 MB | Incluye GTK y WebKitGTK; bandeja integrada | Cualquier distro, incluida Ubuntu 22.04 |
+| `OnOffScreens_3.0.0_amd64-full.AppImage` | ~80 MB | Incluye GTK y WebKitGTK; bandeja integrada | Cualquier distro, incluida Ubuntu 22.04 |
 | `OnOffScreens_3.0.0_amd64-portable.AppImage` | ~3,5 MB | Usa GTK/WebKitGTK del sistema; bandeja integrada | Arch/CachyOS y sistemas actualizados |
 
 Las dos están compiladas sobre Ubuntu 22.04 y requieren como máximo **glibc 2.35**.

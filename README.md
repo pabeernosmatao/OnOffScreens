@@ -150,7 +150,7 @@ Two builds are published, both **x86_64**:
 
 | Build | Size | Libraries | Recommended for |
 |---|---|---|---|
-| `OnOffScreens_3.0.0_amd64-full.AppImage` | ~100 MB | Bundles GTK and WebKitGTK; built-in tray | Any distro; the safe choice |
+| `OnOffScreens_3.0.0_amd64-full.AppImage` | ~80 MB | Bundles GTK and WebKitGTK; built-in tray | Any distro; the safe choice |
 | `OnOffScreens_3.0.0_amd64-portable.AppImage` | ~3.5 MB | Uses system GTK/WebKitGTK; built-in tray | Arch/CachyOS and up-to-date systems |
 
 Official releases are built on **Ubuntu 22.04**, so they need at most **glibc
