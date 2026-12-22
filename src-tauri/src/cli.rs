@@ -5,7 +5,7 @@ use std::process::exit;
 fn help(lang: Lang) {
     match lang {
         Lang::Es => println!(
-            "OnOffScreens — perfiles de monitores para KDE Plasma\n\n\
+            "OnOffScreens — perfiles de monitores para KDE Plasma y Hyprland\n\n\
              Uso:\n\
              \x20 onoffscreens                     abre la ventana\n\
              \x20 onoffscreens --tray              abre solo el icono de la bandeja\n\
@@ -16,7 +16,7 @@ fn help(lang: Lang) {
              También puede ejecutar el AppImage directamente."
         ),
         Lang::Ca => println!(
-            "OnOffScreens — perfils de monitors per a KDE Plasma\n\n\
+            "OnOffScreens — perfils de monitors per a KDE Plasma i Hyprland\n\n\
              Ús:\n\
              \x20 onoffscreens                     obre la finestra\n\
              \x20 onoffscreens --tray              inicia només la icona de la safata\n\
@@ -27,7 +27,7 @@ fn help(lang: Lang) {
              També pots executar l'AppImage directament."
         ),
         Lang::En => println!(
-            "OnOffScreens — display profiles for KDE Plasma\n\n\
+            "OnOffScreens — display profiles for KDE Plasma and Hyprland\n\n\
              Usage:\n\
              \x20 onoffscreens                     open the window\n\
              \x20 onoffscreens --tray              start only the tray icon\n\

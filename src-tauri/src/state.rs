@@ -1,8 +1,11 @@
 use crate::lang;
 use crate::model::{AppState, MapFile, Profile, Screen, Settings};
-use crate::{autostart, displays, paths, profiles, settings};
+use crate::{autostart, displays, paths, profiles, session, settings};
 use std::collections::HashSet;
+use std::io::Read;
+use std::os::unix::net::UnixStream;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::AppHandle;
 
 static APPLY_LOCK: Mutex<()> = Mutex::new(());
@@ -88,10 +91,11 @@ fn build_screens(outputs: &[displays::Output], map: &MapFile) -> Vec<Screen> {
     screens
 }
 
-pub fn build(app: &AppHandle) -> AppState {
+pub fn build(_app: &AppHandle) -> AppState {
     let settings = settings::load();
     let language = lang::resolve(&settings.lang);
-    let tray_running = app.tray_by_id("main").is_some();
+    let desktop = session::detect();
+    let tray_running = crate::tray::is_running();
     let mut backend_error: Option<String> = None;
     let mut screens: Vec<Screen> = Vec::new();
     let mut profile_list: Vec<Profile> = profiles::load_file().profiles;
@@ -126,6 +130,8 @@ pub fn build(app: &AppHandle) -> AppState {
         autostart: autostart::is_enabled(),
         tray_running,
         lang: language.code().to_string(),
+        backend: desktop.code().to_string(),
+        backend_label: desktop.label().to_string(),
         backend_error,
         version: env!("CARGO_PKG_VERSION").to_string(),
         config_path: paths::profiles_path().to_string_lossy().to_string(),
@@ -150,4 +156,108 @@ pub fn apply_profile(id: &str) -> Result<String, String> {
 /// Used by `--apply` in the CLI, where no AppHandle exists.
 pub fn apply_profile_cli(id: &str) -> Result<String, String> {
     apply_profile(id)
+}
+
+/// Hyprland runtime monitor rules live only in the running compositor: a
+/// `hyprctl reload` or logging out restores the config file. When OnOffScreens
+/// starts with the session (`--autostart`), re-apply the last profile so the
+/// saved screens/layout survive login. Only connected screens are considered;
+/// if none of the profile's screens is present, leave the session untouched.
+///
+/// Hyprland shells commonly reload the config shortly after login (for
+/// example while regenerating their own layout files), which discards the
+/// runtime monitor rules. For the first seconds of the session we listen to
+/// Hyprland's event socket and re-apply the last profile after config reloads
+/// so the restored profile is not wiped out by the shell's startup reload.
+pub fn restore_last_profile_on_startup() {
+    if !matches!(session::detect(), session::Desktop::Hyprland) {
+        return;
+    }
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut stream = connect_hyprland_event_socket();
+    std::thread::sleep(Duration::from_millis(800));
+    restore_last_profile();
+
+    let Some(stream) = stream.as_mut() else {
+        return;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
+    let mut pending = String::new();
+    let mut buffer = [0u8; 512];
+    let mut last_reload: Option<Instant> = None;
+    let mut accept_after = Instant::now();
+
+    while Instant::now() < deadline {
+        match stream.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(n) => {
+                pending.push_str(&String::from_utf8_lossy(&buffer[..n]));
+                while let Some(pos) = pending.find('\n') {
+                    let line: String = pending.drain(..=pos).collect();
+                    if line.starts_with("configreloaded>>") && Instant::now() >= accept_after {
+                        last_reload = Some(Instant::now());
+                    }
+                }
+            }
+            Err(err)
+                if matches!(
+                    err.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) => {}
+            Err(_) => break,
+        }
+        if let Some(at) = last_reload {
+            if at.elapsed() >= Duration::from_millis(1200) {
+                eprintln!(
+                    "onoffscreens: re-applying the last profile after a Hyprland config reload"
+                );
+                restore_last_profile();
+                // Ignore any event caused by our own apply operation.
+                accept_after = Instant::now() + Duration::from_millis(500);
+                last_reload = None;
+            }
+        }
+    }
+}
+
+fn connect_hyprland_event_socket() -> Option<UnixStream> {
+    for _ in 0..10 {
+        if let Some(path) = session::hyprland_event_socket() {
+            if let Ok(stream) = UnixStream::connect(path) {
+                return Some(stream);
+            }
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    None
+}
+
+fn restore_last_profile() {
+    let stored = settings::load();
+    let Some(id) = stored.last_profile else {
+        return;
+    };
+    let Some(profile) = profiles::find(&id) else {
+        return;
+    };
+    let result = (|| -> Result<(), String> {
+        let _guard = APPLY_LOCK.lock().map_err(|e| e.to_string())?;
+        let outputs = displays::read_outputs()?;
+        let connected: HashSet<&str> = outputs
+            .iter()
+            .filter(|o| o.connected)
+            .map(|o| o.uuid.as_str())
+            .collect();
+        if !profile
+            .screens
+            .iter()
+            .any(|uuid| connected.contains(uuid.as_str()))
+        {
+            return Ok(());
+        }
+        displays::apply_targets(&outputs, &profile.screens)
+    })();
+    if let Err(err) = result {
+        eprintln!("onoffscreens: could not restore the last profile at startup: {err}");
+    }
 }

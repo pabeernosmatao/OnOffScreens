@@ -1,5 +1,7 @@
 use crate::model::{AppState, ProfileInput};
+use crate::session::{self, Desktop};
 use crate::{autostart, displays, lang, notify, profiles, settings, state, tray};
+use std::path::PathBuf;
 use tauri::AppHandle;
 
 async fn blocking<T, F>(f: F) -> Result<T, String>
@@ -113,7 +115,7 @@ pub async fn reassign_numbers(app: AppHandle) -> Result<AppState, String> {
     Ok(state::build(&app))
 }
 
-pub fn open_display_settings_inner() -> Result<(), String> {
+fn open_kde_display_settings() -> Result<(), String> {
     for command in [
         "kcmshell6",
         "kcmshell5",
@@ -129,6 +131,56 @@ pub fn open_display_settings_inner() -> Result<(), String> {
         }
     }
     Err(lang::strings(lang::current()).kde_settings_failed.to_string())
+}
+
+fn open_hyprland_display_settings() -> Result<(), String> {
+    let strings = lang::strings(lang::current());
+    if session::binary_in_path("nwg-displays")
+        && std::process::Command::new("nwg-displays")
+            .spawn()
+            .is_ok()
+    {
+        return Ok(());
+    }
+
+    // Custom shells (DMS, etc.) may keep their Lua config outside ~/.config/hypr.
+    // Prefer the config the running compositor was started with, then the
+    // usual locations. Rules themselves are always applied live via hyprctl,
+    // so they work regardless of where the config file lives.
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(path) = session::hyprland_active_config_path() {
+        candidates.push(path);
+    }
+    let dir = session::hyprland_config_dir();
+    candidates.push(dir.join("config").join("monitors.lua"));
+    candidates.push(dir.join("hyprland.lua"));
+    candidates.push(dir.join("hyprland.conf"));
+
+    if let Some(path) = candidates.into_iter().find(|path| path.is_file()) {
+        return std::process::Command::new("xdg-open")
+            .arg(path)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string());
+    }
+    if dir.is_dir() {
+        return std::process::Command::new("xdg-open")
+            .arg(dir)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string());
+    }
+    Err(strings.hyprland_settings_failed.to_string())
+}
+
+pub fn open_display_settings_inner() -> Result<(), String> {
+    match session::detect() {
+        Desktop::Kde => open_kde_display_settings(),
+        Desktop::Hyprland => open_hyprland_display_settings(),
+        Desktop::Unsupported => {
+            Err(lang::strings(lang::current()).unsupported_desktop.to_string())
+        }
+    }
 }
 
 #[tauri::command]

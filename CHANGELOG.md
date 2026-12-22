@@ -1,5 +1,58 @@
 # Changelog
 
+## 3.0.0 — 2026-12-22
+
+### Añadido
+
+- Soporte para **Hyprland** además de KDE Plasma. El escritorio se detecta
+  automáticamente en tiempo de ejecución y se puede forzar con
+  `ONOFFSCREENS_BACKEND=kde` o `ONOFFSCREENS_BACKEND=hyprland`.
+- Backend Hyprland mediante `hyprctl`: lectura de monitores (incluidas salidas
+  desactivadas), aplicación de reglas en vivo con la API Lua de Hyprland 0.57+
+  (`hl.monitor`) o el parser clásico Hyprlang (`hyprctl keyword monitor`).
+- Perfiles con identificadores estables basados en el hash MD5 del EDID y
+  selectores `desc:` cuando no son ambiguos, para que los perfiles sigan
+  funcionando al cambiar un monitor de puerto.
+- Conservación automática de los ajustes actuales de cada monitor en Hyprland
+  (modo, escala, rotación, VRR, profundidad de color y ajustes SDR/color) al
+  apagarlo y volver a encenderlo, guardados en
+  `~/.local/state/onoffscreens/hyprland.json`.
+- Restauración automática del último perfil al iniciar sesión en Hyprland con el
+  arranque automático activado, incluso después de las recargas de configuración
+  que hacen las shells (como DMS) al arrancar la sesión.
+- Acción de configuración de pantallas adaptada al escritorio: en KDE sigue
+  abriendo el panel de Plasma; en Hyprland abre `nwg-displays` si está instalado
+  o el archivo de configuración activo de Hyprland.
+- La interfaz muestra el escritorio detectado en la pestaña de datos y textos
+  específicos de KDE/Hyprland en la interfaz, bandeja, notificaciones y CLI.
+- Nuevas traducciones en español, catalán e inglés para Hyprland y escritorios no
+  compatibles.
+
+### Cambiado
+
+- El backend KDE se ha separado en su propio módulo dentro de `displays/`; su
+  comportamiento funcional se mantiene.
+- En Hyprland solo se envían reglas cuando la distribución actual no coincide con
+  el perfil, y se verifica el resultado tras aplicar.
+- **Reconfigurar pantallas** en Hyprland reaplica las reglas de las salidas
+  encendidas y fuerza una recarga del renderer (`forcerendererreload`).
+- Documentación bilingüe actualizada para KDE Plasma e Hyprland.
+- La bandeja se implementa directamente sobre StatusNotifierItem y ya no
+  depende de `libayatana-appindicator`.
+
+### Corregido
+
+- El menú de la bandeja ahora se abre tanto con clic izquierdo como con clic
+  derecho en KDE Plasma, DMS y otras bandejas compatibles. Antes el backend
+  AppIndicator de Tauri ignoraba el clic izquierdo en Linux.
+
+### Notas
+
+- En Hyprland las reglas se aplican en vivo mediante IPC y no se escriben en la
+  configuración de Hyprland, para no pisar archivos gestionados por el usuario o
+  por shells como DMS. Tras un `hyprctl reload` manual hay que volver a aplicar un
+  perfil; con el arranque automático activado se restaura solo al iniciar sesión.
+
 ## 2.1.0 — 2026-11-24
 
 ### Añadido

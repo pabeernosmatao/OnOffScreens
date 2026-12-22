@@ -32,6 +32,12 @@ pub fn map_path() -> PathBuf {
     state_dir().join("mapa.json")
 }
 
+/// Where Hyprland saves the last known mode/scale/transform of each monitor so
+/// it can be re-enabled without changing resolution, scale or rotation.
+pub fn hyprland_state_path() -> PathBuf {
+    state_dir().join("hyprland.json")
+}
+
 pub fn autostart_path() -> PathBuf {
     autostart_dir().join("onoffscreens.desktop")
 }

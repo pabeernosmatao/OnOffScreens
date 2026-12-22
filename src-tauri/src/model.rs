@@ -95,6 +95,8 @@ pub struct AppState {
     pub autostart: bool,
     pub tray_running: bool,
     pub lang: String,
+    pub backend: String,
+    pub backend_label: String,
     pub backend_error: Option<String>,
     pub version: String,
     pub config_path: String,

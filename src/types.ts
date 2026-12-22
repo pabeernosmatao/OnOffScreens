@@ -32,6 +32,8 @@ export interface AppState {
   autostart: boolean;
   trayRunning: boolean;
   lang: "es" | "ca" | "en";
+  backend: string;
+  backendLabel: string;
   backendError: string | null;
   version: string;
   configPath: string;

@@ -35,6 +35,11 @@ export interface Messages {
   renumberConfirmText: string;
   kdeSettings: string;
   kdeSettingsHint: string;
+  hyprlandSettings: string;
+  hyprlandSettingsHint: string;
+  displaySettings: string;
+  displaySettingsHint: string;
+  desktop: string;
   openFolder: string;
   openFolderHint: string;
   about: string;
@@ -105,7 +110,7 @@ export interface Messages {
 
 const es: Messages = {
   appName: "OnOffScreens",
-  tagline: "Perfiles de monitores para KDE Plasma",
+  tagline: "Perfiles de monitores para KDE Plasma y Hyprland",
   tabProfiles: "Perfiles",
   tabOptions: "Opciones",
   detected: "Pantallas detectadas",
@@ -134,7 +139,7 @@ const es: Messages = {
   tray: "Icono en la bandeja del sistema",
   trayHint: "Ten tus perfiles siempre a mano desde la bandeja.",
   trayUnavailable:
-    "El icono no está activo. En Plasma puede tardar unos segundos; si no aparece, revisa la bandeja del sistema.",
+    "El icono no está activo. Puede tardar unos segundos; si no aparece, revisa la bandeja del sistema.",
   advancedSection: "Avanzado",
   renumber: "Reasignar numeración",
   renumberHint:
@@ -144,15 +149,21 @@ const es: Messages = {
     "Los números se asignarán de nuevo por posición. Tus perfiles no cambian, porque se guardan por monitor.",
   kdeSettings: "Configuración de pantallas de KDE",
   kdeSettingsHint: "Abre el panel de pantallas de Plasma.",
+  hyprlandSettings: "Configuración de pantallas de Hyprland",
+  hyprlandSettingsHint:
+    "Abre nwg-displays o el archivo de configuración de Hyprland.",
+  displaySettings: "Configuración de pantallas",
+  displaySettingsHint: "Este escritorio no tiene un panel de pantallas compatible.",
+  desktop: "Escritorio",
   openFolder: "Carpeta de configuración",
   openFolderHint: "Abre la carpeta donde se guardan perfiles y ajustes.",
   about: "Acerca de",
   version: "Versión",
   dataNote:
-    "Los perfiles se guardan por UUID del monitor: siguen funcionando aunque cambies de puerto.",
+    "Los perfiles se guardan por un identificador estable del monitor (UUID o EDID): siguen funcionando aunque cambies de puerto.",
   backendErrorTitle: "No se pudieron detectar las pantallas",
   backendErrorHint:
-    "OnOffScreens necesita KDE Plasma y el paquete kscreen. Los ajustes y la bandeja siguen disponibles.",
+    "OnOffScreens necesita KDE Plasma con kscreen o Hyprland con hyprctl. Los ajustes y la bandeja siguen disponibles.",
   cancel: "Cancelar",
   save: "Guardar perfil",
   create: "Crear perfil",
@@ -218,7 +229,7 @@ const es: Messages = {
 
 const ca: Messages = {
   appName: "OnOffScreens",
-  tagline: "Perfils de monitors per a KDE Plasma",
+  tagline: "Perfils de monitors per a KDE Plasma i Hyprland",
   tabProfiles: "Perfils",
   tabOptions: "Opcions",
   detected: "Pantalles detectades",
@@ -247,7 +258,7 @@ const ca: Messages = {
   tray: "Icona a la safata del sistema",
   trayHint: "Tingues els teus perfils sempre a mà des de la safata.",
   trayUnavailable:
-    "La icona no està activa. A Plasma pot trigar uns segons; si no apareix, revisa la safata del sistema.",
+    "La icona no està activa. Pot trigar uns segons; si no apareix, revisa la safata del sistema.",
   advancedSection: "Avançat",
   renumber: "Reassigna la numeració",
   renumberHint:
@@ -257,15 +268,21 @@ const ca: Messages = {
     "Els números s'assignaran de nou per posició. Els perfils no canvien, perquè es desen per monitor.",
   kdeSettings: "Configuració de pantalles del KDE",
   kdeSettingsHint: "Obre el tauler de pantalles del Plasma.",
+  hyprlandSettings: "Configuració de pantalles de Hyprland",
+  hyprlandSettingsHint:
+    "Obre nwg-displays o el fitxer de configuració de Hyprland.",
+  displaySettings: "Configuració de pantalles",
+  displaySettingsHint: "Aquest escriptori no té un panell de pantalles compatible.",
+  desktop: "Escriptori",
   openFolder: "Carpeta de configuració",
   openFolderHint: "Obre la carpeta on es desen els perfils i els ajustos.",
   about: "Quant a",
   version: "Versió",
   dataNote:
-    "Els perfils es desen per UUID del monitor: continuen funcionant encara que canviïs de port.",
+    "Els perfils es desen per un identificador estable del monitor (UUID o EDID): continuen funcionant encara que canviïs de port.",
   backendErrorTitle: "No s'han pogut detectar les pantalles",
   backendErrorHint:
-    "OnOffScreens necessita KDE Plasma i el paquet kscreen. Els ajustos i la safata continuen disponibles.",
+    "OnOffScreens necessita KDE Plasma amb kscreen o Hyprland amb hyprctl. Els ajustos i la safata continuen disponibles.",
   cancel: "Cancel·la",
   save: "Desa el perfil",
   create: "Crea el perfil",
@@ -331,7 +348,7 @@ const ca: Messages = {
 
 const en: Messages = {
   appName: "OnOffScreens",
-  tagline: "Display profiles for KDE Plasma",
+  tagline: "Display profiles for KDE Plasma and Hyprland",
   tabProfiles: "Profiles",
   tabOptions: "Options",
   detected: "Detected screens",
@@ -359,7 +376,7 @@ const en: Messages = {
   tray: "System tray icon",
   trayHint: "Keep your profiles one click away in the tray.",
   trayUnavailable:
-    "The icon is not active. On Plasma it can take a few seconds; if it does not appear, check the system tray.",
+    "The icon is not active. It can take a few seconds; if it does not appear, check the system tray.",
   advancedSection: "Advanced",
   renumber: "Reassign numbering",
   renumberHint:
@@ -369,15 +386,21 @@ const en: Messages = {
     "Numbers will be assigned again by position. Your profiles stay the same because they are stored per monitor.",
   kdeSettings: "KDE display settings",
   kdeSettingsHint: "Open Plasma's display panel.",
+  hyprlandSettings: "Hyprland display settings",
+  hyprlandSettingsHint:
+    "Open nwg-displays or Hyprland's configuration file.",
+  displaySettings: "Display settings",
+  displaySettingsHint: "This desktop has no compatible display panel.",
+  desktop: "Desktop",
   openFolder: "Configuration folder",
   openFolderHint: "Open the folder where profiles and settings are stored.",
   about: "About",
   version: "Version",
   dataNote:
-    "Profiles are stored by monitor UUID, so they keep working even if you change ports.",
+    "Profiles are stored by a stable monitor identifier (UUID or EDID), so they keep working even if you change ports.",
   backendErrorTitle: "Screens could not be detected",
   backendErrorHint:
-    "OnOffScreens needs KDE Plasma and the kscreen package. Settings and the tray remain available.",
+    "OnOffScreens needs KDE Plasma with kscreen or Hyprland with hyprctl. Settings and the tray remain available.",
   cancel: "Cancel",
   save: "Save profile",
   create: "Create profile",

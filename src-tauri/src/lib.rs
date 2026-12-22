@@ -8,12 +8,11 @@ mod model;
 mod notify;
 mod paths;
 mod profiles;
+mod session;
 mod settings;
 mod state;
 mod tray;
 mod window;
-
-use tauri::Manager;
 
 pub fn run() {
     paths::migrate_old_data();
@@ -22,9 +21,8 @@ pub fn run() {
     if cli::handle(&args) {
         return;
     }
-    let hidden_launch = args
-        .iter()
-        .any(|arg| arg == "--autostart" || arg == "--tray");
+    let autostart_launch = args.iter().any(|arg| arg == "--autostart");
+    let hidden_launch = autostart_launch || args.iter().any(|arg| arg == "--tray");
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
@@ -45,19 +43,20 @@ pub fn run() {
             if !(hidden_launch && settings.tray && tray_ok) {
                 window::show(&handle);
             }
+            if autostart_launch && matches!(session::detect(), session::Desktop::Hyprland) {
+                std::thread::spawn(|| {
+                    state::restore_last_profile_on_startup();
+                });
+            }
             Ok(())
-        })
-        .on_menu_event(|app, event| {
-            tray::handle_menu_event(app, event.id().as_ref());
         })
         .on_page_load(|webview, _payload| {
             let _ = webview.set_zoom(window::UI_ZOOM);
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                let app = window.app_handle();
                 let settings = settings::load();
-                if settings.tray && app.tray_by_id("main").is_some() {
+                if settings.tray && tray::is_running() {
                     api.prevent_close();
                     let _ = window.hide();
                 }

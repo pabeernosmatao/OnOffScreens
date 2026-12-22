@@ -5,7 +5,8 @@
 #
 # La full la produce `npm run appimage` (Tauri + linuxdeploy). La portable se
 # reconstruye a partir de la full dejando fuera GTK/WebKitGTK para usar los del
-# sistema y conservando la pila de la bandeja.
+# sistema. La bandeja es Rust puro (StatusNotifierItem/zbus) y va dentro del
+# binario, así que no necesita librerías C extra.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -58,22 +59,9 @@ trap 'rm -rf "$WORK"' EXIT
 APPDIR="$WORK/squashfs-root"
 chmod -R a+rX "$APPDIR"
 
-# La portable usa GTK y WebKitGTK del sistema. Solo se empaqueta la bandeja.
-KEEP_LIBS="libayatana-appindicator3.so.1 libayatana-ido3-0.4.so.0 libayatana-indicator3.so.7 libdbusmenu-glib.so.4 libdbusmenu-gtk3.so.4"
-for entry in "$APPDIR"/usr/lib/*; do
-  [ -e "$entry" ] || continue
-  base="$(basename "$entry")"
-  keep=0
-  for lib in $KEEP_LIBS; do
-    if [ "$base" = "$lib" ]; then
-      keep=1
-      break
-    fi
-  done
-  if [ "$keep" -eq 0 ]; then
-    rm -rf "$entry"
-  fi
-done
+# La portable usa GTK y WebKitGTK del sistema. La bandeja va integrada en el
+# binario Rust, así que no hace falta conservar librerías extra del bundle.
+rm -rf "$APPDIR"/usr/lib/*
 
 rm -rf "$APPDIR/apprun-hooks" "$APPDIR/AppRun.wrapped"
 rm -rf "$APPDIR/usr/share/glib-2.0" "$APPDIR/usr/share/doc"

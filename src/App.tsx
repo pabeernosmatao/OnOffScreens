@@ -256,7 +256,7 @@ export default function App() {
     }
   };
 
-  const openKdeSettings = () => {
+  const openDisplaySettings = () => {
     void invoke("open_display_settings").catch((err) =>
       notify("error", String(err)),
     );
@@ -295,6 +295,18 @@ export default function App() {
   const activeProfile =
     state.profiles.find((profile) => profile.id === state.activeProfileId) ?? null;
   const enabledCount = state.screens.filter((screen) => screen.enabled).length;
+  const displaySettingsTitle =
+    state.backend === "hyprland"
+      ? t.hyprlandSettings
+      : state.backend === "kde"
+        ? t.kdeSettings
+        : t.displaySettings;
+  const displaySettingsHint =
+    state.backend === "hyprland"
+      ? t.hyprlandSettingsHint
+      : state.backend === "kde"
+        ? t.kdeSettingsHint
+        : t.displaySettingsHint;
 
   return (
     <div className="app-shell">
@@ -723,14 +735,14 @@ export default function App() {
               <button
                 type="button"
                 className="action-row"
-                onClick={openKdeSettings}
+                onClick={openDisplaySettings}
               >
                 <span className="option-icon">
                   <MonitorIcon size={19} />
                 </span>
                 <span className="option-text">
-                  <strong>{t.kdeSettings}</strong>
-                  <p>{t.kdeSettingsHint}</p>
+                  <strong>{displaySettingsTitle}</strong>
+                  <p>{displaySettingsHint}</p>
                 </span>
                 <ExternalIcon size={17} className="action-chevron" />
               </button>
@@ -767,6 +779,10 @@ export default function App() {
                 {t.dataNote}
               </p>
               <div className="path-list">
+                <div>
+                  <span>{t.desktop}</span>
+                  <code>{state.backendLabel}</code>
+                </div>
                 <div>
                   <span>{t.profileLabel}</span>
                   <code>{state.configPath}</code>
