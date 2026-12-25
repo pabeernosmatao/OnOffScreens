@@ -32,8 +32,20 @@ pub async fn delete_profile(app: AppHandle, id: String) -> Result<AppState, Stri
     let id2 = id.clone();
     blocking(move || profiles::delete_profile(&id2)).await?;
     let mut stored = settings::load();
+    let mut changed = false;
     if stored.last_profile.as_deref() == Some(id.as_str()) {
         stored.last_profile = None;
+        changed = true;
+    }
+    let before_last_profiles = stored.last_profiles.len();
+    stored.last_profiles.retain(|_, profile_id| profile_id != &id);
+    if stored.last_profiles.len() != before_last_profiles {
+        changed = true;
+    }
+    if stored.profile_usage.remove(&id).is_some() {
+        changed = true;
+    }
+    if changed {
         settings::save(&stored)?;
     }
     tray::refresh(&app);
@@ -73,6 +85,11 @@ pub async fn set_option(app: AppHandle, key: String, value: bool) -> Result<AppS
             }
             let mut stored = settings::load();
             stored.tray = value;
+            settings::save(&stored)?;
+        }
+        "shareLastProfile" => {
+            let mut stored = settings::load();
+            stored.share_last_profile = value;
             settings::save(&stored)?;
         }
         _ => return Err(format!("Unknown option: {key}")),
@@ -173,10 +190,40 @@ fn open_hyprland_display_settings() -> Result<(), String> {
     Err(strings.hyprland_settings_failed.to_string())
 }
 
+fn open_gnome_display_settings() -> Result<(), String> {
+    let strings = lang::strings(lang::current());
+    match std::process::Command::new("gnome-control-center")
+        .arg("display")
+        .spawn()
+    {
+        Ok(_) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            Err(strings.gnome_settings_failed.to_string())
+        }
+        Err(err) => Err(format!("gnome-control-center: {err}")),
+    }
+}
+
+fn open_niri_display_settings() -> Result<(), String> {
+    let strings = lang::strings(lang::current());
+    let dir = session::niri_config_dir();
+    let target = session::niri_active_config_path().unwrap_or(dir);
+    if !target.exists() {
+        return Err(strings.niri_settings_failed.to_string());
+    }
+    std::process::Command::new("xdg-open")
+        .arg(&target)
+        .spawn()
+        .map(|_| ())
+        .map_err(|_| strings.niri_settings_failed.to_string())
+}
+
 pub fn open_display_settings_inner() -> Result<(), String> {
     match session::detect() {
         Desktop::Kde => open_kde_display_settings(),
         Desktop::Hyprland => open_hyprland_display_settings(),
+        Desktop::Gnome => open_gnome_display_settings(),
+        Desktop::Niri => open_niri_display_settings(),
         Desktop::Unsupported => {
             Err(lang::strings(lang::current()).unsupported_desktop.to_string())
         }

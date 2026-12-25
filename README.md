@@ -2,18 +2,22 @@
 
 **English** · [Español](README.es.md) · [Changelog](CHANGELOG.md)
 
-[![Version](https://img.shields.io/badge/version-3.0.0-38e1b0)](https://github.com/pabeernosmatao/OnOffScreens/releases)
+[![Version](https://img.shields.io/badge/version-5.1.0-38e1b0)](https://github.com/pabeernosmatao/OnOffScreens/releases)
 [![License](https://img.shields.io/badge/license-MIT-4aabff)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20x86__64-8ea3b9)](#requirements)
 [![Tauri](https://img.shields.io/badge/Tauri-2-24c8db)](https://tauri.app)
 [![KDE Plasma](https://img.shields.io/badge/KDE%20Plasma-5.27%2B%20%2F%206.x-1d99f3)](https://kde.org/plasma-desktop/)
 [![Hyprland](https://img.shields.io/badge/Hyprland-0.57%2B-58e1c7)](https://hypr.land/)
+[![GNOME](https://img.shields.io/badge/GNOME%20Mutter-51.2-4a86cf)](https://www.gnome.org/)
+[![niri](https://img.shields.io/badge/niri-26.04-ff6b9d)](https://github.com/YaLTeR/niri)
 
-> **Personal project — tested on KDE Plasma 6 (Wayland) with four screens and
-> on Hyprland 0.57 (Wayland, Lua config with DMS).** The tray was verified on
-> both KDE Plasma and DMS. Bug reports and patches are welcome.
+> **Personal project — tested on KDE Plasma 6 (Wayland) with four screens, on
+> Hyprland 0.57 (Wayland, Lua config with DMS), on GNOME Shell/Mutter 51.2
+> (Wayland) and on niri 26.04 (Wayland) with four screens.** The tray was verified
+> on KDE Plasma and DMS; on GNOME it needs the AppIndicator extension. Bug reports
+> and patches are welcome.
 
-**Monitor profiles for KDE Plasma and Hyprland, from the window or the system tray.**
+**Monitor profiles for KDE Plasma, Hyprland, GNOME and niri, from the window or the system tray.**
 
 OnOffScreens is a small **Rust + Tauri 2** application distributed as an
 **AppImage**. It detects your monitors, shows their real layout, and turns them on
@@ -22,59 +26,83 @@ created with one click — without unplugging cables.
 
 ![OnOffScreens main window](docs/onoffscreens-ventana.png)
 
-*Profiles tab: detected screens, saved profiles and the active one highlighted.*
+*Profiles tab: detected screens, saved profiles with their environments and the switch to keep the last profile across environments.*
 
 ---
 
-## What's new in 3.0
+## What's new in 5.1
 
-- **Hyprland support** alongside KDE Plasma. The desktop is detected at runtime
-  (and can be forced with `ONOFFSCREENS_BACKEND=kde` or
-  `ONOFFSCREENS_BACKEND=hyprland`), so the same AppImage works on both desktops.
-- **Live Hyprland rules without editing config files.** OnOffScreens uses
-  `hl.monitor` on Hyprland 0.57+ with the Lua config API, or
-  `hyprctl keyword monitor` with the classic Hyprlang parser. It works with any
-  shell or config layout (including DMS) and never overwrites generated files.
-- **Stable profiles and monitor settings on Hyprland.** Profiles use the MD5 hash
-  of the monitor EDID and unambiguous `desc:` selectors. The current mode, scale,
-  rotation, VRR, bit depth and color/SDR settings of each output are saved
-  automatically in `~/.local/state/onoffscreens/hyprland.json` and restored when
-  the output is enabled again.
-- **Autostart that survives startup reloads.** At login OnOffScreens reapplies the
-  last profile and then watches Hyprland's event socket for about 30 seconds,
-  reapplying after config reloads (with a short debounce) so shells such as DMS
-  regenerating their layout do not wipe the restored setup.
-- **Native tray menu that opens on left or right click.** The tray is implemented
-  directly on StatusNotifierItem and advertises `ItemIsMenu = true`; no
-  `libayatana-appindicator` library is required. Verified on KDE Plasma and DMS.
-- **Desktop-aware display settings:** KDE opens Plasma's display settings;
-  Hyprland opens `nwg-displays` if installed, otherwise the active Hyprland config
-  file.
-- **KDE Plasma behavior preserved**, while the interface, notifications, tray and
-  CLI now show the detected desktop and include specific Hyprland texts in
-  Spanish, Catalan and English.
+- **GNOME and niri support** alongside KDE Plasma and Hyprland. The desktop is
+  detected at runtime (and can be forced with `ONOFFSCREENS_BACKEND=gnome` or
+  `ONOFFSCREENS_BACKEND=niri`), so the same AppImage works on all four desktops.
+- **GNOME/Mutter backend over D-Bus.** OnOffScreens talks directly to
+  `org.gnome.Mutter.DisplayConfig` (`GetCurrentState` and
+  `ApplyMonitorsConfig`); no extra helper or shell extension is needed.
+- **Persistent GNOME layouts.** Profiles are applied with Mutter's persistent
+  mode, so GNOME restores the chosen screens and positions after logout/login.
+  No startup watcher or config-file editing is required.
+- **Stable GNOME profiles and monitor settings.** Profiles use the MD5 hash of
+  the monitor EDID (normalizing DRM `HDMI-A-*` names to Mutter's `HDMI-*`).
+  Mode, scale, rotation, color mode and RGB range are snapshotted in
+  `~/.local/state/onoffscreens/gnome.json` so a disabled screen comes back with
+  the same settings. The current primary monitor, root layout mode and monitor
+  color properties are preserved.
+- **No-op detection and verification.** Applying a profile that already matches
+  the current GNOME layout does not reconfigure the displays again, and Mutter
+  is queried afterwards to verify the result.
+- **niri backend over IPC.** OnOffScreens uses `niri msg` only (`--json outputs`
+  and `output …` actions) and never edits `config.kdl` or shell-generated files
+  such as DMS's `dms/outputs.kdl`. It therefore works with DMS, Waybar, Noctalia
+  or any other niri shell, and keeps working if you reinstall with a different
+  shell. Profiles use EDID-based IDs, monitor settings (mode, scale, rotation
+  and VRR) are snapshotted in `~/.local/state/onoffscreens/niri.json`, and the
+  last profile is restored at login and after config reloads (`ConfigLoaded`).
+- **Profiles for one or several desktops.** When creating or editing a profile
+  you can tick any combination of KDE Plasma, Hyprland, GNOME and niri, so the
+  same profile works on several desktops without duplicating it. The window, tray
+  and CLI show the profiles enabled for the active desktop; a **Show hidden**
+  button in the window reveals the profiles that are not enabled for the current
+  desktop so they can be applied there too. Applying a hidden profile also
+  enables it for that desktop. Existing single-desktop profiles are migrated
+  automatically from their name or monitor IDs.
+- **Last profile shared or kept per desktop.** A switch on the main Profiles
+  screen controls **Keep the last profile across environments**. When enabled
+  (the default), the most recently applied profile is restored at login on any
+  desktop, even if it was selected from another environment. When disabled, each
+  desktop remembers its own last applied profile.
+- **Desktop-aware display settings:** GNOME opens `gnome-control-center
+  display` and niri opens its active `config.kdl`.
+- **KDE Plasma and Hyprland behavior preserved**, while the interface, tray,
+  notifications and CLI now include GNOME and niri texts in Spanish, Catalan and
+  English.
 
 ## What the AppImage does
 
 - **Detects the desktop at runtime** and talks to KDE's KScreen
-  (`kscreen-doctor`) or Hyprland (`hyprctl`).
+  (`kscreen-doctor`), Hyprland (`hyprctl`), GNOME/Mutter's D-Bus `DisplayConfig`
+  interface or niri (`niri msg`).
 - **Detects connected screens** and their real position and size, and draws a
   numbered map so you can tell which monitor is which at a glance.
-- **Stores profiles by a stable monitor ID** (UUID on KDE, EDID hash on
-  Hyprland), not by port or name, so a profile keeps working if you move a cable
-  or reinstall the system.
+- **Stores profiles by a stable monitor ID** (UUID on KDE, EDID hash on Hyprland,
+  GNOME and niri), not by port or name, so a profile keeps working if you move a
+  cable or reinstall the system.
+- **Each profile works on the desktops you choose.** Profiles live in the same
+  file tagged with their supported desktops (KDE Plasma, Hyprland, GNOME and/or
+  niri). The window, tray and CLI show the profiles enabled for the active
+  desktop, and **Show hidden** lets you view and apply the others from there.
 - **Turns screens on and off by profile.** Screens that are not selected are
   disabled and the remaining ones are re-packed without gaps, preserving rows.
 - **Window, native system tray and CLI** for the same profiles. Clicking the tray
   icon with the left or right mouse button opens the menu, which marks the last
   applied profile and can apply any other.
 - **Autostart with the session**, starting hidden in the tray if you want. On
-  Hyprland it restores the last profile after login, including across the config
-  reloads that shells perform while the session starts.
+  KDE and GNOME OnOffScreens reapplies the selected last profile after login; on
+  Hyprland and niri it restores it across startup config reloads.
 - **Reconfigure displays** recovery action for when the compositor comes up with
   wrong colors or an odd picture after login.
 - **Desktop-aware display settings:** Plasma's KScreen settings on KDE,
-  `nwg-displays` or the active Hyprland config on Hyprland.
+  `nwg-displays` or the active Hyprland config on Hyprland,
+  `gnome-control-center display` on GNOME, and the active `config.kdl` on niri.
 - **Spanish, Catalan and English**, automatic or selectable.
 - **Single-file AppImage:** no installation and no root. Profiles and settings
   stay in your home directory.
@@ -84,14 +112,18 @@ created with one click — without unplugging cables.
 > rotation or HDR. It only enables/disables outputs and moves them. On KDE,
 > Plasma keeps your display settings. On Hyprland, the current settings of each
 > monitor (mode, scale, rotation, VRR, bit depth and color settings) are saved
-> automatically so a disabled screen is re-enabled the same way.
+> automatically so a disabled screen is re-enabled the same way. On GNOME, the
+> current mode, scale, rotation, color mode and RGB range are snapshotted for the
+> same purpose. On niri, mode, scale, rotation and VRR are snapshotted.
 
 ## Supported desktops
 
 OnOffScreens detects the active session automatically (`XDG_CURRENT_DESKTOP`,
-`HYPRLAND_INSTANCE_SIGNATURE`, `KDE_FULL_SESSION`, `DESKTOP_SESSION` and the
-available tools). You can force a backend with `ONOFFSCREENS_BACKEND=kde` or
-`ONOFFSCREENS_BACKEND=hyprland`.
+`HYPRLAND_INSTANCE_SIGNATURE`, `NIRI_SOCKET`, `KDE_FULL_SESSION`,
+`GNOME_DESKTOP_SESSION_ID`, `DESKTOP_SESSION`, `XDG_SESSION_DESKTOP` and the
+available tools). You can force a backend with `ONOFFSCREENS_BACKEND=kde`,
+`ONOFFSCREENS_BACKEND=hyprland`, `ONOFFSCREENS_BACKEND=gnome` or
+`ONOFFSCREENS_BACKEND=niri`.
 
 - **KDE Plasma 5.27+ or 6.x** (Wayland or X11) with `kscreen-doctor` from the
   `kscreen` package.
@@ -102,18 +134,31 @@ available tools). You can force a backend with `ONOFFSCREENS_BACKEND=kde` or
   Profiles use EDID-based IDs and `desc:` monitor selectors when they are
   unambiguous, so they survive changing ports. Monitor settings are snapshotted
   automatically and restored when an output is switched back on.
+- **GNOME with Mutter** (Wayland or X11) through the
+  `org.gnome.Mutter.DisplayConfig` D-Bus interface. Tested on GNOME Shell/Mutter
+  51.2 (Wayland). No extra packages or shell extensions are required for
+  profiles. Profiles use EDID-based IDs, Mutter persists the chosen layout across
+  logins, and monitor settings (mode, scale, rotation, color mode and RGB range)
+  are snapshotted so a disabled screen is re-enabled the same way.
+- **niri** (tested on niri 26.04, Wayland) through `niri msg` IPC. Profiles are
+  applied live with `niri msg output` instead of editing `config.kdl` or shell
+  files such as DMS's `dms/outputs.kdl`, so the integration is independent of the
+  shell and survives reinstalling with another shell. Profiles use EDID-based
+  IDs, monitor settings are snapshotted in `niri.json`, and with autostart the
+  last profile is restored after login and after niri config reloads.
 
-On GNOME, XFCE, sway, niri and similar desktops the window opens, but there is no
-display backend: it cannot detect or apply profiles. It is not available for
-Windows or macOS.
+On XFCE, sway and similar desktops the window opens, but there is no display
+backend: it cannot detect or apply profiles. It is not available for Windows or
+macOS.
 
 The tray icon is a native **StatusNotifierItem** (the tray stack is built into the
 application; no AppIndicator library is needed) and advertises `ItemIsMenu = true`,
 so compatible hosts open the same menu with the left or right mouse button. Plasma
 supports it natively; on Hyprland you need a StatusNotifierItem-compatible tray
 (DMS works out of the box; Waybar or another shell panel with tray support also
-works). On other desktops you need a compatible tray (for example GNOME with the
-AppIndicator extension).
+works). On GNOME you need a compatible host such as the AppIndicator extension;
+on niri you need a shell panel with StatusNotifierItem support (such as DMS,
+Waybar or Noctalia), and on other desktops a compatible tray as well.
 
 ## Screenshots
 
@@ -121,7 +166,7 @@ AppIndicator extension).
 
 ![New profile](docs/onoffscreens-perfiles.png)
 
-*Choose the screens to turn on by clicking the map or the list.*
+*Choose the screens to turn on and tick the desktops where the profile should work (KDE Plasma, Hyprland, GNOME and/or niri).*
 
 ### Options
 
@@ -142,16 +187,16 @@ Download the latest AppImage from
 executable and run it:
 
 ```bash
-chmod +x OnOffScreens_3.0.0_amd64-full.AppImage
-./OnOffScreens_3.0.0_amd64-full.AppImage
+chmod +x OnOffScreens_5.1.0_amd64-full.AppImage
+./OnOffScreens_5.1.0_amd64-full.AppImage
 ```
 
 Two builds are published, both **x86_64**:
 
 | Build | Size | Libraries | Recommended for |
 |---|---|---|---|
-| `OnOffScreens_3.0.0_amd64-full.AppImage` | ~80 MB | Bundles GTK and WebKitGTK; built-in tray | Any distro; the safe choice |
-| `OnOffScreens_3.0.0_amd64-portable.AppImage` | ~3.5 MB | Uses system GTK/WebKitGTK; built-in tray | Arch/CachyOS and up-to-date systems |
+| `OnOffScreens_5.1.0_amd64-full.AppImage` | ~112 MB | Bundles GTK and WebKitGTK; built-in tray | Any distro; the safe choice |
+| `OnOffScreens_5.1.0_amd64-portable.AppImage` | ~3.5 MB | Uses system GTK/WebKitGTK; built-in tray | Arch/CachyOS and up-to-date systems |
 
 Official releases are built on **Ubuntu 22.04**, so they need at most **glibc
 2.35**. If you build the AppImages locally on a newer distro, they may not start
@@ -175,7 +220,7 @@ If your system has no FUSE2 (Ubuntu 24.04 by default):
 ```bash
 sudo apt install libfuse2t64
 # or
-./OnOffScreens_3.0.0_amd64-full.AppImage --appimage-extract-and-run
+./OnOffScreens_5.1.0_amd64-full.AppImage --appimage-extract-and-run
 ```
 
 AppImageLauncher, Gearlever and similar tools are optional; they only integrate
@@ -184,17 +229,18 @@ the AppImage into the application menu.
 Verify the download:
 
 ```bash
-sha256sum -c OnOffScreens_3.0.0_amd64-full.AppImage.sha256
+sha256sum -c OnOffScreens_5.1.0_amd64-full.AppImage.sha256
 ```
 
 ## Requirements
 
 | What | Needed for |
 |---|---|
-| **KDE Plasma 5.27+ / 6.x** with `kscreen` **or Hyprland** with `hyprctl` | Detecting and applying profiles |
+| **KDE Plasma 5.27+ / 6.x** with `kscreen`, **Hyprland** with `hyprctl`, **GNOME** with Mutter, or **niri** with `niri msg` | Detecting and applying profiles |
 | Linux **x86_64**, glibc 2.35+ | Running the official AppImages |
 | `webkit2gtk-4.1` and `gtk3` | Only the portable build |
-| StatusNotifierItem-compatible tray | The tray icon (native in Plasma; shell panel on Hyprland, e.g. DMS) |
+| StatusNotifierItem-compatible tray | The tray icon (native in Plasma; shell panel on Hyprland and niri, e.g. DMS; AppIndicator extension on GNOME) |
+| `gnome-control-center` (GNOME) | Opening GNOME display settings from the app |
 | `notify-send` (optional) | Desktop notifications |
 
 No root access is required to run OnOffScreens.
@@ -203,12 +249,22 @@ No root access is required to run OnOffScreens.
 
 ### Window
 
-1. **Profiles** shows the detected screens, their layout and your profiles.
-2. **New profile** opens the layout editor; select the screens to turn on, name
-   the profile and save it.
+1. **Profiles** shows the detected screens, their layout and the active desktop's
+   profiles.
+2. **New profile** opens the layout editor; select the screens to turn on, tick
+   the desktops where the profile should appear (KDE Plasma, Hyprland, GNOME
+   and/or niri), name the profile and save it.
 3. Every profile has **Apply**, **Edit** and **Delete**. The active one is
-   highlighted with an **Active** badge.
-4. **Options** controls autostart, the tray icon, the language, reconfigure
+   highlighted with an **Active** badge. Each card shows the desktops it is
+   enabled for.
+4. If there are profiles not enabled for the current desktop, **Show hidden**
+   displays them. Applying one from there also enables it for the current
+   desktop; screen IDs are translated between KDE UUIDs and EDID hashes so a
+   profile works across desktops.
+5. The **Keep the last profile across environments** switch controls whether the
+   last applied profile follows you to any desktop at login or each desktop
+   remembers its own last profile separately.
+6. **Options** controls autostart, the tray icon, the language, reconfigure
    displays, numbering, the desktop's display settings and the configuration
    folder. Its data card shows the detected desktop and the paths in use.
 
@@ -219,7 +275,8 @@ Applying a profile:
 
 Only the changes that are actually needed are sent to the compositor. Applying a
 profile that already matches the current layout does not reconfigure the displays
-again.
+again. On GNOME, Mutter applies the profile persistently, so it is restored after
+logging out and back in.
 
 ### System tray
 
@@ -227,12 +284,16 @@ Click the tray icon with the left or right mouse button to open the menu. It
 uses the native StatusNotifierItem menu and is verified on KDE Plasma and DMS.
 The menu contains:
 
-- Your profiles, with the last applied one checked.
+- The active desktop's profiles, ordered from most to least used
+  (alphabetically on ties), with the last applied one checked.
 - **Open OnOffScreens**.
 - **Screens and layout…**.
 - **Reconfigure displays**.
-- **KDE display settings…** / **Hyprland display settings…** (launches
-  `nwg-displays` if installed, otherwise opens the active Hyprland config file).
+- **KDE display settings…** / **Hyprland display settings…** / **GNOME display
+  settings…** / **niri display settings…** (KDE opens Plasma's panel, Hyprland
+  launches `nwg-displays` if installed or otherwise opens the active Hyprland
+  config file, GNOME runs `gnome-control-center display`, and niri opens its
+  active `config.kdl`).
 - **Quit**.
 
 If the tray icon is enabled, closing the window keeps OnOffScreens running in the
@@ -243,12 +304,14 @@ tray. Use **Quit** to exit.
 Use **Options → Advanced → Reconfigure displays** (or the tray entry) when the
 picture or the colors look wrong after logging in. It asks the compositor to
 reapply the current enabled outputs (`kscreen-doctor` on KDE, `hyprctl` +
-`forcerendererreload` on Hyprland). The screen may flicker for a moment; it does
-not change your active profile.
+`forcerendererreload` on Hyprland, a persistent `ApplyMonitorsConfig` through
+Mutter on GNOME, and `niri msg output` on niri). The screen may flicker for a
+moment; it does not change your active profile.
 
-This is the quickest recovery when KDE or Hyprland starts with an HDR/high-refresh
-setup that did not apply correctly. If it happens on every login, lower the
-refresh rate or disable HDR for those outputs in the desktop's display settings.
+This is the quickest recovery when KDE, Hyprland, GNOME or niri starts with an
+HDR/high-refresh setup that did not apply correctly. If it happens on every login,
+lower the refresh rate or disable HDR for those outputs in the desktop's display
+settings.
 
 ### Start with the session
 
@@ -260,40 +323,62 @@ With autostart and tray enabled, the app starts hidden and only the tray icon
 appears. No display queries are made while it stays in the tray; the state is read
 when you open the window or run an action.
 
-On Hyprland, monitor rules applied at runtime are kept only by the running
-compositor: a logout or `hyprctl reload` returns to the rules in your Hyprland
+On KDE and GNOME, the desktop persists its own layout, but when the last profile
+was chosen in another environment (with **Keep the last profile across
+environments** enabled) OnOffScreens reapplies it shortly after login when
+autostart is enabled. With the switch disabled, each desktop restores its own
+last profile separately.
+
+On Hyprland and niri, monitor changes applied at runtime are kept only by the
+running compositor: a logout or a config reload returns to the rules in your
 config. With autostart enabled, OnOffScreens re-applies the last applied profile
-shortly after login and then watches Hyprland's event socket for about 30 seconds.
-When a shell reloads the config during startup (for example DMS regenerating its
+shortly after login and then watches the compositor's events for about 30 seconds
+(Hyprland's event socket or niri's `event-stream` `ConfigLoaded` event). When a
+shell reloads the config during startup (for example DMS regenerating its
 layout), OnOffScreens waits for the reload to settle and applies the profile again,
 so your screens and layout survive the next session. After a manual
-`hyprctl reload` later in the session, apply a profile again (or run `--apply`) to
-restore it.
+`hyprctl reload` or `niri msg action load-config-file` later in the session, apply
+a profile again (or run `--apply`) to restore it.
 
 ### CLI
 
 ```bash
-./OnOffScreens_3.0.0_amd64-full.AppImage                 # open the window
-./OnOffScreens_3.0.0_amd64-full.AppImage --tray          # start in the tray only
-./OnOffScreens_3.0.0_amd64-full.AppImage --list          # list profiles
-./OnOffScreens_3.0.0_amd64-full.AppImage --apply "Work"  # apply by name
-./OnOffScreens_3.0.0_amd64-full.AppImage --apply 2       # apply by index
-./OnOffScreens_3.0.0_amd64-full.AppImage --status        # detected screens
-./OnOffScreens_3.0.0_amd64-full.AppImage --renumber      # recompute numbering
-./OnOffScreens_3.0.0_amd64-full.AppImage --help          # usage
-./OnOffScreens_3.0.0_amd64-full.AppImage --version       # app version
+./OnOffScreens_5.1.0_amd64-full.AppImage                 # open the window
+./OnOffScreens_5.1.0_amd64-full.AppImage --tray          # start in the tray only
+./OnOffScreens_5.1.0_amd64-full.AppImage --list          # list active desktop profiles
+./OnOffScreens_5.1.0_amd64-full.AppImage --apply "Work"  # apply by name
+./OnOffScreens_5.1.0_amd64-full.AppImage --apply 2       # apply by index
+./OnOffScreens_5.1.0_amd64-full.AppImage --status        # detected screens
+./OnOffScreens_5.1.0_amd64-full.AppImage --renumber      # recompute numbering
+./OnOffScreens_5.1.0_amd64-full.AppImage --help          # usage
+./OnOffScreens_5.1.0_amd64-full.AppImage --version       # app version
 ```
 
 `ONOFFSCREENS_BACKEND` and `ONOFFSCREENS_IDIOMA` work for CLI invocations too.
 
 ## Profiles and data
 
-Profiles are stored by a **stable monitor ID** (the KDE UUID or, on Hyprland, the
-MD5 hash of the monitor EDID), so the same profile works when a monitor changes
-port. On Hyprland the monitor's current settings are also snapshotted so a screen
-that was disabled comes back with the same mode, scale, rotation, VRR, bit depth
-and color/SDR configuration. New screens receive the next free number by position;
-numbers survive reboots.
+Profiles are stored by a **stable monitor ID** (the KDE UUID or, on Hyprland,
+GNOME and niri, the MD5 hash of the monitor EDID), so the same profile works when
+a monitor changes port or you switch compositors. Each profile stores the list of
+desktops it is enabled for (`backends`); profiles from older versions with a
+single `backend` field or without any desktop field are migrated automatically
+from their name (`niri`, `gnome`, `hypr`, `kde`/`plasma`) or their monitor IDs
+(KDE UUID or Hyprland/GNOME/niri EDID hash). Profiles not enabled for the active
+desktop are hidden by default and can be shown or applied from the window (or by
+name with `--apply`); applying one enables it for the current desktop. When a
+profile created on one desktop is applied on another, its screen IDs are
+translated through the EDID hash, the connector name stored in `mapa.json` and
+`/sys/class/drm`, so KDE KScreen UUIDs and EDID-based IDs match the same
+physical monitors. The most recent selection is stored globally in `lastProfile`,
+while each desktop keeps its own `lastProfiles` entry; the `shareLastProfile`
+setting decides whether the last profile is shared across environments or kept
+separately per desktop. On Hyprland the monitor's
+current settings are snapshotted (mode, scale, rotation, VRR, bit depth and
+color/SDR configuration); on GNOME, mode, scale, rotation, color mode and RGB
+range; on niri, mode, scale, rotation and VRR. A screen that was disabled
+therefore comes back with the same settings. New screens receive the next free
+number by position; numbers survive reboots.
 
 **Reassign numbering** recomputes the numbers from the current layout. Turn every
 screen on before using it.
@@ -304,6 +389,8 @@ screen on before using it.
 | Settings | `~/.config/onoffscreens/config.json` |
 | Screen map | `~/.local/state/onoffscreens/mapa.json` |
 | Hyprland monitor snapshots | `~/.local/state/onoffscreens/hyprland.json` |
+| GNOME monitor snapshots | `~/.local/state/onoffscreens/gnome.json` |
+| niri monitor snapshots | `~/.local/state/onoffscreens/niri.json` |
 | Autostart | `~/.config/autostart/onoffscreens.desktop` |
 
 If you used the old Python version (or the previous `pantallas` name), its data is
@@ -319,7 +406,7 @@ The interface is available in **Spanish, Catalan and English**.
 - For scripts or tests, `ONOFFSCREENS_IDIOMA` still overrides the locale:
 
 ```bash
-ONOFFSCREENS_IDIOMA=ca ./OnOffScreens_3.0.0_amd64-full.AppImage
+ONOFFSCREENS_IDIOMA=ca ./OnOffScreens_5.1.0_amd64-full.AppImage
 ```
 
 ## Troubleshooting
@@ -327,14 +414,19 @@ ONOFFSCREENS_IDIOMA=ca ./OnOffScreens_3.0.0_amd64-full.AppImage
 - **No tray icon:** Plasma puts new icons in the hidden area (`^`). Right-click
   the tray → *Configure System Tray…* → *Entries* → *OnOffScreens* → *Always
   shown*. On Hyprland check that your panel has a StatusNotifierItem tray
-  (DMS works out of the box).
+  (DMS works out of the box). On GNOME enable the AppIndicator extension.
 - **Left click does not open the tray menu in a custom panel:** OnOffScreens
   advertises `ItemIsMenu = true` so compatible hosts open the menu with either
   button; right click always opens it. DMS and KDE Plasma are verified.
 - **“Screens could not be detected”:** on KDE install `kscreen` and check that
   `kscreen-doctor -j` works in your Plasma session; on Hyprland check that
-  `hyprctl -j monitors all` works inside the session. You can also force the
-  backend with `ONOFFSCREENS_BACKEND=kde` or `ONOFFSCREENS_BACKEND=hyprland`.
+  `hyprctl -j monitors all` works inside the session; on GNOME check that you are
+  in a GNOME/Mutter session and that the session bus exposes
+  `org.gnome.Mutter.DisplayConfig`. You can also force the backend with
+  `ONOFFSCREENS_BACKEND=kde`, `ONOFFSCREENS_BACKEND=hyprland` or
+  `ONOFFSCREENS_BACKEND=gnome`.
+- **GNOME display settings do not open:** install `gnome-control-center` (the
+  `gnome-control-center` package on most distributions).
 - **Hyprland profile is lost after `hyprctl reload`:** Hyprland clears runtime
   monitor rules on reload/logout and reloads them from its config. Apply a profile
   again to restore it; with autostart enabled, the last profile is restored
@@ -412,7 +504,7 @@ Ubuntu 22.04 and publishes a release when a `v*` tag is pushed.
 
 ```text
 src/                  React + TypeScript UI
-src-tauri/            Rust backend (desktop detection, KDE/Hyprland, profiles, tray, autostart)
+src-tauri/            Rust backend (desktop detection, KDE/Hyprland/GNOME/niri, profiles, tray, autostart)
 src-tauri/icons/      app and tray icons (embedded in the binary)
 scripts/              portable AppImage packaging
 release/              release notes (AppImages are published as GitHub releases)
@@ -427,8 +519,8 @@ CHANGELOG.md          version history
 This is a personal project, but bug reports and pull requests are welcome. Issues
 and PRs can be written in **English or Spanish**. Please include your distro and
 desktop version; on KDE, `kscreen-doctor --version` and `kscreen-doctor -j`; on
-Hyprland, `hyprctl version` and `hyprctl -j monitors all` when reporting a display
-problem.
+Hyprland, `hyprctl version` and `hyprctl -j monitors all`; on niri, `niri --version`
+and `niri msg --json outputs` when reporting a display problem.
 
 ## License
 

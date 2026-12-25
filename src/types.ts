@@ -16,17 +16,22 @@ export interface Profile {
   id: string;
   name: string;
   screens: string[];
+  backends: string[];
 }
 
 export interface Settings {
   tray: boolean;
   lastProfile: string | null;
+  profileUsage: Record<string, number>;
+  lastProfiles: Record<string, string>;
+  shareLastProfile: boolean;
   lang: "auto" | "es" | "ca" | "en";
 }
 
 export interface AppState {
   screens: Screen[];
   profiles: Profile[];
+  hiddenProfiles: Profile[];
   activeProfileId: string | null;
   settings: Settings;
   autostart: boolean;
@@ -45,6 +50,7 @@ export interface ProfileInput {
   id?: string;
   name: string;
   screens: string[];
+  backends: string[];
 }
 
 export type Tab = "profiles" | "options";

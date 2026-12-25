@@ -1,12 +1,16 @@
+pub mod gnome;
 pub mod hyprland;
 pub mod kde;
+pub mod niri;
 
 use crate::fsutil::write_atomic;
 use crate::lang;
 use crate::model::{MapFile, MapScreen};
 use crate::paths;
 use crate::session::{self, Desktop};
+use md5::{Digest, Md5};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::Path;
 
 #[derive(Clone, Debug)]
 pub struct Output {
@@ -36,6 +40,8 @@ pub fn read_outputs() -> Result<Vec<Output>, String> {
     match session::detect() {
         Desktop::Kde => kde::read_outputs(),
         Desktop::Hyprland => hyprland::read_outputs(),
+        Desktop::Gnome => gnome::read_outputs(),
+        Desktop::Niri => niri::read_outputs(),
         Desktop::Unsupported => {
             Err(lang::strings(lang::current()).unsupported_desktop.to_string())
         }
@@ -77,6 +83,138 @@ fn order_by_position<'a>(outputs: &[&'a Output]) -> Vec<&'a Output> {
     ordered
 }
 
+fn is_edid_hash(value: &str) -> bool {
+    value.len() == 32 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn normalized_connector_name(name: &str) -> String {
+    let name = name.trim();
+    if let Some(rest) = name.strip_prefix("HDMI-A-") {
+        format!("HDMI-{rest}")
+    } else {
+        name.to_string()
+    }
+}
+
+fn read_edid_hash(path: &Path) -> Option<String> {
+    let bytes = std::fs::read(path).ok()?;
+    if bytes.len() < 128
+        || !bytes.starts_with(&[0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00])
+    {
+        return None;
+    }
+    let digest = Md5::digest(&bytes);
+    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    Some(hex)
+}
+
+/// EDID hash for a connector name as exposed by the active compositor. Mutter
+/// uses `HDMI-1` while DRM/KDE/Hyprland/niri use `HDMI-A-1`, so normalize names.
+fn edid_hash_for_connector(name: &str) -> Option<String> {
+    let drm = Path::new("/sys/class/drm");
+    let wanted = normalized_connector_name(name);
+    let mut normalized_match: Option<String> = None;
+    for entry in std::fs::read_dir(drm).ok()?.flatten() {
+        let file_name = entry.file_name();
+        let file_name = file_name.to_string_lossy();
+        let Some((card, connector)) = file_name.split_once('-') else {
+            continue;
+        };
+        if !card.starts_with("card") {
+            continue;
+        }
+        if connector == name {
+            if let Some(id) = read_edid_hash(&entry.path().join("edid")) {
+                return Some(id);
+            }
+        } else if normalized_connector_name(connector) == wanted && normalized_match.is_none() {
+            normalized_match = read_edid_hash(&entry.path().join("edid"));
+        }
+    }
+    normalized_match
+}
+
+fn output_edid_hash(output: &Output) -> Option<String> {
+    edid_hash_for_connector(&output.name)
+        .or_else(|| is_edid_hash(&output.uuid).then(|| output.uuid.to_ascii_lowercase()))
+}
+
+/// Translate profile screen IDs to the IDs used by the current desktop while
+/// preserving unmatched IDs (for disconnected screens). KDE uses KScreen UUIDs
+/// while Hyprland, GNOME and niri use the EDID hash; the screen map and EDID
+/// let the same profile work across all of them.
+pub fn translate_profile_screens(
+    all_outputs: &[Output],
+    screens: &[String],
+    map: &MapFile,
+) -> Vec<String> {
+    let connected: Vec<&Output> = all_outputs
+        .iter()
+        .filter(|o| o.connected && !o.name.is_empty())
+        .collect();
+    let mut result: Vec<String> = Vec::new();
+    for screen in screens {
+        if connected.iter().any(|output| output.uuid == *screen) {
+            if !result.contains(screen) {
+                result.push(screen.clone());
+            }
+            continue;
+        }
+        let profile_entry = map.screens.get(screen);
+        let profile_name = profile_entry.map(|entry| normalized_connector_name(&entry.name));
+        let profile_edid = profile_entry
+            .and_then(|entry| entry.edid.clone())
+            .or_else(|| is_edid_hash(screen).then(|| screen.to_ascii_lowercase()));
+        let matches_edid = |output: &Output| {
+            let output_edid = output_edid_hash(output);
+            let edid_match = match (profile_edid.as_deref(), output_edid.as_deref()) {
+                (Some(left), Some(right)) => left.eq_ignore_ascii_case(right),
+                _ => false,
+            };
+            let direct_edid_match = is_edid_hash(screen)
+                && output_edid
+                    .as_deref()
+                    .map(|id| id.eq_ignore_ascii_case(screen))
+                    .unwrap_or(false);
+            edid_match || direct_edid_match
+        };
+        let matched = connected
+            .iter()
+            .copied()
+            .find(|output| matches_edid(output))
+            .or_else(|| {
+                let profile_name = profile_name.as_deref()?;
+                connected
+                    .iter()
+                    .copied()
+                    .find(|output| normalized_connector_name(&output.name) == profile_name)
+            });
+        if let Some(output) = matched {
+            if !result.contains(&output.uuid) {
+                result.push(output.uuid.clone());
+            }
+        } else if !result.contains(screen) {
+            result.push(screen.clone());
+        }
+    }
+    result
+}
+
+/// Resolve the profile screen IDs that correspond to connected outputs of the
+/// active desktop.
+pub fn resolve_profile_screens(all_outputs: &[Output], screens: &[String]) -> Vec<String> {
+    let map = load_map();
+    let connected: HashSet<&str> = all_outputs
+        .iter()
+        .filter(|o| o.connected && !o.name.is_empty())
+        .map(|o| o.uuid.as_str())
+        .collect();
+    translate_profile_screens(all_outputs, screens, &map)
+        .into_iter()
+        .filter(|uuid| connected.contains(uuid.as_str()))
+        .collect()
+}
+
 pub fn load_map() -> MapFile {
     std::fs::read_to_string(paths::map_path())
         .ok()
@@ -105,9 +243,15 @@ pub fn refresh_map(outputs: &[Output], rebuild: bool) -> Result<MapFile, String>
         .collect();
 
     for output in &connected {
+        let edid = output_edid_hash(output);
         if let Some(entry) = map.screens.get_mut(&output.uuid) {
             if entry.name != output.name {
                 entry.name = output.name.clone();
+            }
+            if let Some(edid) = &edid {
+                if entry.edid.as_deref() != Some(edid.as_str()) {
+                    entry.edid = Some(edid.clone());
+                }
             }
         }
     }
@@ -134,6 +278,7 @@ pub fn refresh_map(outputs: &[Output], rebuild: bool) -> Result<MapFile, String>
                     y: output.y,
                     w: output.width.max(1),
                     h: output.height.max(1),
+                    edid: output_edid_hash(output),
                 },
             );
             used.insert(free);
@@ -190,7 +335,8 @@ fn plan_layout(targets: &[&Output], map: &MapFile) -> HashMap<String, (i32, i32)
 /// Apply a set of screen IDs. Everything not selected is turned off and the
 /// selected screens are re-packed without gaps, preserving rows.
 pub fn apply_targets(all_outputs: &[Output], uuids: &[String]) -> Result<(), String> {
-    let selected: HashSet<&str> = uuids.iter().map(String::as_str).collect();
+    let resolved = resolve_profile_screens(all_outputs, uuids);
+    let selected: HashSet<&str> = resolved.iter().map(String::as_str).collect();
     let connected: Vec<&Output> = all_outputs
         .iter()
         .filter(|o| o.connected && !o.name.is_empty())
@@ -211,6 +357,8 @@ pub fn apply_targets(all_outputs: &[Output], uuids: &[String]) -> Result<(), Str
     match session::detect() {
         Desktop::Kde => kde::apply_plan(&connected, &targets, &positions, &selected),
         Desktop::Hyprland => hyprland::apply_plan(&connected, &targets, &positions, &selected),
+        Desktop::Gnome => gnome::apply_plan(&connected, &targets, &positions, &selected),
+        Desktop::Niri => niri::apply_plan(&connected, &targets, &positions, &selected),
         Desktop::Unsupported => {
             Err(lang::strings(lang::current()).unsupported_desktop.to_string())
         }
@@ -223,6 +371,8 @@ pub fn force_reconfigure(outputs: &[Output]) -> Result<(), String> {
     match session::detect() {
         Desktop::Kde => kde::force_reconfigure(outputs),
         Desktop::Hyprland => hyprland::force_reconfigure(outputs),
+        Desktop::Gnome => gnome::force_reconfigure(outputs),
+        Desktop::Niri => niri::force_reconfigure(outputs),
         Desktop::Unsupported => {
             Err(lang::strings(lang::current()).unsupported_desktop.to_string())
         }
@@ -331,6 +481,7 @@ mod tests {
                     y: o.y,
                     w: o.width,
                     h: o.height,
+                    edid: None,
                 },
             );
         }
@@ -343,5 +494,57 @@ mod tests {
         let subset = plan_layout(&[&b, &c], &map);
         assert_eq!(subset["B"], (0, 0));
         assert_eq!(subset["C"], (0, 1080));
+    }
+
+    #[test]
+    fn translates_profile_screen_ids_between_backends_by_name_and_edid() {
+        let kde = output("TEST-1", "5a17ffe5-df1a-4c10-ba6c-3894ca1eb934", 0, 0, 1920, 1080);
+        let other = output("TEST-2", "37c99b30-6f47-42fa-bee2-f25acb3b4e8d", 1920, 0, 1920, 1080);
+        let edid = "dda4bbc34cae3b03cc24e39179204ee0";
+        let mut map = MapFile::default();
+        map.screens.insert(
+            kde.uuid.clone(),
+            MapScreen {
+                num: 1,
+                name: "TEST-1".to_string(),
+                x: 0,
+                y: 0,
+                w: 1920,
+                h: 1080,
+                edid: Some(edid.to_string()),
+            },
+        );
+        map.screens.insert(
+            edid.to_string(),
+            MapScreen {
+                num: 1,
+                name: "TEST-1".to_string(),
+                x: 0,
+                y: 0,
+                w: 1920,
+                h: 1080,
+                edid: Some(edid.to_string()),
+            },
+        );
+        let translated = translate_profile_screens(
+            &[kde.clone(), other.clone()],
+            &[edid.to_string()],
+            &map,
+        );
+        assert_eq!(translated, vec![kde.uuid.clone()]);
+
+        let back = translate_profile_screens(
+            &[Output {
+                uuid: edid.to_string(),
+                ..kde.clone()
+            }],
+            &[kde.uuid.clone()],
+            &map,
+        );
+        assert_eq!(back, vec![edid.to_string()]);
+
+        // Unknown IDs stay in the list so the UI can show them as missing.
+        let missing = translate_profile_screens(&[kde], &["missing".to_string()], &map);
+        assert_eq!(missing, vec!["missing"]);
     }
 }

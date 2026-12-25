@@ -1,11 +1,11 @@
 use crate::lang::{self, Lang};
-use crate::{displays, profiles, state};
+use crate::{displays, profiles, session, state};
 use std::process::exit;
 
 fn help(lang: Lang) {
     match lang {
         Lang::Es => println!(
-            "OnOffScreens — perfiles de monitores para KDE Plasma y Hyprland\n\n\
+            "OnOffScreens — perfiles de monitores para KDE Plasma, Hyprland, GNOME y niri\n\n\
              Uso:\n\
              \x20 onoffscreens                     abre la ventana\n\
              \x20 onoffscreens --tray              abre solo el icono de la bandeja\n\
@@ -16,7 +16,7 @@ fn help(lang: Lang) {
              También puede ejecutar el AppImage directamente."
         ),
         Lang::Ca => println!(
-            "OnOffScreens — perfils de monitors per a KDE Plasma i Hyprland\n\n\
+            "OnOffScreens — perfils de monitors per a KDE Plasma, Hyprland, GNOME i niri\n\n\
              Ús:\n\
              \x20 onoffscreens                     obre la finestra\n\
              \x20 onoffscreens --tray              inicia només la icona de la safata\n\
@@ -27,7 +27,7 @@ fn help(lang: Lang) {
              També pots executar l'AppImage directament."
         ),
         Lang::En => println!(
-            "OnOffScreens — display profiles for KDE Plasma and Hyprland\n\n\
+            "OnOffScreens — display profiles for KDE Plasma, Hyprland, GNOME and niri\n\n\
              Usage:\n\
              \x20 onoffscreens                     open the window\n\
              \x20 onoffscreens --tray              start only the tray icon\n\
@@ -43,18 +43,23 @@ fn help(lang: Lang) {
 struct Context {
     outputs: Vec<displays::Output>,
     profiles: Vec<crate::model::Profile>,
+    hidden_profiles: Vec<crate::model::Profile>,
     active: Option<String>,
 }
 
 fn context() -> Result<Context, String> {
     let outputs = displays::read_outputs()?;
     let map = displays::refresh_map(&outputs, false)?;
-    let profile_list = profiles::ensure(&outputs, &map)?;
+    let backend = session::detect().code();
+    let all_profiles = profiles::ensure(&outputs, &map)?;
+    let profile_list = profiles::for_backend(all_profiles.clone(), backend);
+    let hidden_profiles = profiles::hidden_for_backend(all_profiles, backend);
     let settings = crate::settings::load();
-    let active = state::active_profile_id(&profile_list, &outputs, &settings);
+    let active = state::active_profile_id(&profile_list, &outputs, &settings, backend);
     Ok(Context {
         outputs,
         profiles: profile_list,
+        hidden_profiles,
         active,
     })
 }
@@ -112,20 +117,19 @@ fn apply(selector: &str) -> Result<(), String> {
     let strings = lang::strings(lang::current());
     let lowered = selector.trim().to_lowercase();
 
+    let all_profiles = ctx.profiles.iter().chain(ctx.hidden_profiles.iter());
     let selected = selector
         .parse::<usize>()
         .ok()
         .and_then(|number| ctx.profiles.get(number.wrapping_sub(1)))
-        .or_else(|| ctx.profiles.iter().find(|p| p.id == selector))
+        .or_else(|| all_profiles.clone().find(|p| p.id == selector))
         .or_else(|| {
-            ctx.profiles
-                .iter()
+            all_profiles
+                .clone()
                 .find(|p| p.name.to_lowercase() == lowered)
         })
         .or_else(|| {
-            let matches: Vec<_> = ctx
-                .profiles
-                .iter()
+            let matches: Vec<_> = all_profiles
                 .filter(|p| p.name.to_lowercase().contains(&lowered))
                 .collect();
             (matches.len() == 1).then(|| matches[0])

@@ -1,9 +1,9 @@
 {
   "name": "onoffscreens",
   "private": true,
-  "version": "3.0.0",
+  "version": "5.1.0",
   "type": "module",
-  "description": "Perfiles de monitores para KDE Plasma y Hyprland",
+  "description": "Perfiles de monitores para KDE Plasma, Hyprland, GNOME y niri",
   "license": "MIT",
   "scripts": {
     "dev": "vite",

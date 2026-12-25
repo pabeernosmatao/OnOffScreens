@@ -2,6 +2,7 @@ use crate::lang;
 use crate::session::{self, Desktop};
 use crate::{displays, notify, profiles, settings, state, window};
 use ksni::blocking::{Handle, TrayMethods};
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -25,6 +26,17 @@ struct TrayState {
 struct TrayProfile {
     id: String,
     name: String,
+}
+
+fn sort_profiles_by_usage(profiles: &mut [TrayProfile], usage: &BTreeMap<String, u64>) {
+    profiles.sort_by(|a, b| {
+        let a_uses = usage.get(&a.id).copied().unwrap_or(0);
+        let b_uses = usage.get(&b.id).copied().unwrap_or(0);
+        b_uses
+            .cmp(&a_uses)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            .then_with(|| a.name.cmp(&b.name))
+    });
 }
 
 struct TrayLabels {
@@ -63,25 +75,31 @@ fn load_icon() -> Result<ksni::Icon, String> {
 impl TrayState {
     fn load(app: &AppHandle) -> Result<Self, String> {
         let strings = lang::strings(lang::current());
-        let file = profiles::load_file();
+        let desktop = session::detect();
+        let backend = desktop.code();
+        let profiles_for_desktop = profiles::for_backend(profiles::load_file().profiles, backend);
         let stored = settings::load();
-        let display_settings_label = match session::detect() {
+        let active_profile = stored.last_profile_id(backend, &profiles_for_desktop);
+        let display_settings_label = match desktop {
             Desktop::Hyprland => strings.hyprland_settings,
+            Desktop::Gnome => strings.gnome_settings,
+            Desktop::Niri => strings.niri_settings,
             _ => strings.kde_settings,
         };
+        let mut tray_profiles: Vec<TrayProfile> = profiles_for_desktop
+            .into_iter()
+            .map(|profile| TrayProfile {
+                id: profile.id,
+                name: profile.name,
+            })
+            .collect();
+        sort_profiles_by_usage(&mut tray_profiles, &stored.profile_usage);
         Ok(Self {
             app: app.clone(),
             icon: load_icon()?,
             tooltip: strings.tooltip.to_string(),
-            profiles: file
-                .profiles
-                .into_iter()
-                .map(|profile| TrayProfile {
-                    id: profile.id,
-                    name: profile.name,
-                })
-                .collect(),
-            active_profile: stored.last_profile,
+            profiles: tray_profiles,
+            active_profile,
             labels: TrayLabels {
                 new_profile: strings.new_profile.to_string(),
                 open_app: strings.open_app.to_string(),
@@ -325,5 +343,37 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
         "quit" => app.exit(0),
         _ if id.starts_with("profile:") => apply_from_tray(app, &id["profile:".len()..]),
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn profile(id: &str, name: &str) -> TrayProfile {
+        TrayProfile {
+            id: id.to_string(),
+            name: name.to_string(),
+        }
+    }
+
+    #[test]
+    fn tray_profiles_are_ordered_by_usage_then_name() {
+        let mut profiles = vec![
+            profile("a", "Zeta"),
+            profile("b", "Beta"),
+            profile("c", "alpha"),
+            profile("d", "Gamma"),
+        ];
+        let usage = BTreeMap::from([
+            ("b".to_string(), 5),
+            ("c".to_string(), 5),
+            ("d".to_string(), 12),
+        ]);
+
+        sort_profiles_by_usage(&mut profiles, &usage);
+
+        let ids: Vec<&str> = profiles.iter().map(|profile| profile.id.as_str()).collect();
+        assert_eq!(ids, vec!["d", "c", "b", "a"]);
     }
 }

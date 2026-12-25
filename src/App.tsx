@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { AppState, Profile, ProfileInput, Tab } from "./types";
-import { messages } from "./i18n";
+import { backendLabel, messages } from "./i18n";
 import { ScreenMap } from "./components/ScreenMap";
 import { ProfileModal } from "./components/ProfileModal";
 import { ConfirmDialog } from "./components/ConfirmDialog";
@@ -15,6 +15,7 @@ import {
   ChevronIcon,
   EditIcon,
   ExternalIcon,
+  EyeIcon,
   FolderIcon,
   GlobeIcon,
   GridIcon,
@@ -50,6 +51,7 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("profiles");
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [showHidden, setShowHidden] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastData | null>(null);
   const [screensOpen, setScreensOpen] = useState(() => {
@@ -199,14 +201,20 @@ export default function App() {
     }
   };
 
-  const setOption = async (key: "autostart" | "tray", value: boolean) => {    setBusy(`option:${key}`);
+  const setOption = async (
+    key: "autostart" | "tray" | "shareLastProfile",
+    value: boolean,
+  ) => {
+    setBusy(`option:${key}`);
     try {
       const next = await invoke<AppState>("set_option", { key, value });
       setState(next);
       if (key === "autostart") {
         notify("success", value ? t.toastAutostartOn : t.toastAutostartOff);
-      } else {
+      } else if (key === "tray") {
         notify("success", value ? t.toastTrayOn : t.toastTrayOff);
+      } else {
+        notify("success", value ? t.toastShareOn : t.toastShareOff);
       }
     } catch (err) {
       notify("error", `${t.errorOption}: ${err}`);
@@ -292,6 +300,13 @@ export default function App() {
   }
 
   const screenByUuid = new Map(state.screens.map((screen) => [screen.uuid, screen]));
+  const compareProfiles = (a: Profile, b: Profile) =>
+    a.name.localeCompare(b.name, state.lang, {
+      sensitivity: "base",
+      numeric: true,
+    });
+  const sortedProfiles = [...state.profiles].sort(compareProfiles);
+  const sortedHiddenProfiles = [...state.hiddenProfiles].sort(compareProfiles);
   const activeProfile =
     state.profiles.find((profile) => profile.id === state.activeProfileId) ?? null;
   const enabledCount = state.screens.filter((screen) => screen.enabled).length;
@@ -300,13 +315,127 @@ export default function App() {
       ? t.hyprlandSettings
       : state.backend === "kde"
         ? t.kdeSettings
-        : t.displaySettings;
+        : state.backend === "gnome"
+          ? t.gnomeSettings
+          : state.backend === "niri"
+            ? t.niriSettings
+            : t.displaySettings;
   const displaySettingsHint =
     state.backend === "hyprland"
       ? t.hyprlandSettingsHint
       : state.backend === "kde"
         ? t.kdeSettingsHint
-        : t.displaySettingsHint;
+        : state.backend === "gnome"
+          ? t.gnomeSettingsHint
+          : state.backend === "niri"
+            ? t.niriSettingsHint
+            : t.displaySettingsHint;
+
+  const renderProfileCard = (profile: Profile, hidden: boolean) => {
+    const active = !hidden && profile.id === state.activeProfileId;
+    const missing = profile.screens.filter(
+      (uuid) => !screenByUuid.has(uuid),
+    ).length;
+    return (
+      <article
+        key={profile.id}
+        className={`profile-card ${active ? "is-active" : ""} ${
+          hidden ? "is-hidden" : ""
+        }`}
+      >
+        <div className="profile-top">
+          <span className="profile-icon">
+            <MonitorIcon size={19} />
+          </span>
+          <div className="profile-heading">
+            <h4>{profile.name}</h4>
+            <p>
+              {t.screenCount(profile.screens.length)}
+              {missing > 0 && ` · ${t.screensMissing(missing)}`}
+            </p>
+          </div>
+          {active && (
+            <span className="active-badge">
+              <i />
+              {t.active}
+            </span>
+          )}
+          {hidden && <span className="hidden-badge">{t.hiddenBadge}</span>}
+        </div>
+
+        <div className="profile-screens">
+          {profile.screens.map((uuid) => {
+            const screen = screenByUuid.get(uuid);
+            return screen ? (
+              <span className="screen-chip" key={uuid}>
+                <b>{screen.number ?? "?"}</b>
+                {screen.name}
+              </span>
+            ) : (
+              <span
+                className="screen-chip is-missing"
+                key={uuid}
+                title={t.unavailable}
+              >
+                <i />
+                {t.unavailable}
+              </span>
+            );
+          })}
+        </div>
+
+        <div className="profile-backends" title={t.availableIn}>
+          {profile.backends.map((code) => (
+            <span
+              key={code}
+              className={`backend-chip ${
+                code === state.backend ? "is-current" : ""
+              }`}
+            >
+              {backendLabel(code, t)}
+            </span>
+          ))}
+        </div>
+
+        <div className="profile-actions">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={active || busy !== null}
+            onClick={() => void applyProfile(profile)}
+            title={hidden ? t.hiddenHint : undefined}
+          >
+            {busy === `apply:${profile.id}` ? (
+              <span className="spinner spinner-sm" />
+            ) : active ? (
+              <CheckIcon size={16} strokeWidth={2.4} />
+            ) : (
+              <PowerIcon size={16} />
+            )}
+            {active ? t.applied : t.apply}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setDialog({ type: "edit", profile })}
+            disabled={busy !== null}
+          >
+            <EditIcon size={15} />
+            {t.edit}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm destructive"
+            onClick={() => setDialog({ type: "delete", profile })}
+            disabled={busy !== null}
+          >
+            <TrashIcon size={15} />
+            {t.delete}
+          </button>
+        </div>
+      </article>
+    );
+  };
 
   return (
     <div className="app-shell">
@@ -385,16 +514,49 @@ export default function App() {
                 <h2>{t.profilesTitle}</h2>
                 <p>{t.profilesHint}</p>
               </div>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setDialog({ type: "create" })}
-                disabled={state.screens.length === 0}
-              >
-                <PlusIcon size={17} />
-                {t.newProfile}
-              </button>
+              <div className="view-head-actions">
+                {state.hiddenProfiles.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => setShowHidden((value) => !value)}
+                    aria-expanded={showHidden}
+                  >
+                    <EyeIcon size={17} />
+                    {showHidden
+                      ? t.hideHidden(state.hiddenProfiles.length)
+                      : t.showHidden(state.hiddenProfiles.length)}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setDialog({ type: "create" })}
+                  disabled={state.screens.length === 0}
+                >
+                  <PlusIcon size={17} />
+                  {t.newProfile}
+                </button>
+              </div>
             </div>
+
+            <section className="card options-card profile-sync-card">
+              <div className="option-row">
+                <span className="option-icon">
+                  <RefreshIcon size={19} />
+                </span>
+                <div className="option-text">
+                  <strong>{t.shareLastProfile}</strong>
+                  <p>{t.shareLastProfileHint}</p>
+                </div>
+                <Switch
+                  checked={state.settings.shareLastProfile}
+                  onChange={(value) => void setOption("shareLastProfile", value)}
+                  disabled={busy !== null}
+                  label={t.shareLastProfile}
+                />
+              </div>
+            </section>
 
             <section
               className={`card layout-card ${screensOpen ? "" : "is-collapsed"}`}
@@ -487,94 +649,26 @@ export default function App() {
                   <span className="count-badge">{state.profiles.length}</span>
                 </div>
                 <div className="profile-grid">
-                  {state.profiles.map((profile) => {
-                    const active = profile.id === state.activeProfileId;
-                    const missing = profile.screens.filter(
-                      (uuid) => !screenByUuid.has(uuid),
-                    ).length;
-                    return (
-                      <article
-                        key={profile.id}
-                        className={`profile-card ${active ? "is-active" : ""}`}
-                      >
-                        <div className="profile-top">
-                          <span className="profile-icon">
-                            <MonitorIcon size={19} />
-                          </span>
-                          <div className="profile-heading">
-                            <h4>{profile.name}</h4>
-                            <p>
-                              {t.screenCount(profile.screens.length)}
-                              {missing > 0 && ` · ${t.screensMissing(missing)}`}
-                            </p>
-                          </div>
-                          {active && (
-                            <span className="active-badge">
-                              <i />
-                              {t.active}
-                            </span>
-                          )}
-                        </div>
+                  {sortedProfiles.map((profile) =>
+                    renderProfileCard(profile, false),
+                  )}
+                </div>
+              </section>
+            )}
 
-                        <div className="profile-screens">
-                          {profile.screens.map((uuid) => {
-                            const screen = screenByUuid.get(uuid);
-                            return screen ? (
-                              <span className="screen-chip" key={uuid}>
-                                <b>{screen.number ?? "?"}</b>
-                                {screen.name}
-                              </span>
-                            ) : (
-                              <span
-                                className="screen-chip is-missing"
-                                key={uuid}
-                                title={t.unavailable}
-                              >
-                                <i />
-                                {t.unavailable}
-                              </span>
-                            );
-                          })}
-                        </div>
-
-                        <div className="profile-actions">
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            disabled={active || busy !== null}
-                            onClick={() => void applyProfile(profile)}
-                          >
-                            {busy === `apply:${profile.id}` ? (
-                              <span className="spinner spinner-sm" />
-                            ) : active ? (
-                              <CheckIcon size={16} strokeWidth={2.4} />
-                            ) : (
-                              <PowerIcon size={16} />
-                            )}
-                            {active ? t.applied : t.apply}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => setDialog({ type: "edit", profile })}
-                            disabled={busy !== null}
-                          >
-                            <EditIcon size={15} />
-                            {t.edit}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm destructive"
-                            onClick={() => setDialog({ type: "delete", profile })}
-                            disabled={busy !== null}
-                          >
-                            <TrashIcon size={15} />
-                            {t.delete}
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })}
+            {showHidden && state.hiddenProfiles.length > 0 && (
+              <section className="profiles-section hidden-profiles-section">
+                <div className="section-title">
+                  <h3>{t.hiddenSection}</h3>
+                  <span className="count-badge">
+                    {state.hiddenProfiles.length}
+                  </span>
+                </div>
+                <p className="section-hint">{t.hiddenHint}</p>
+                <div className="profile-grid">
+                  {sortedHiddenProfiles.map((profile) =>
+                    renderProfileCard(profile, true),
+                  )}
                 </div>
               </section>
             )}
@@ -802,6 +896,7 @@ export default function App() {
           mode="create"
           screens={state.screens}
           lang={state.lang}
+          currentBackend={state.backend}
           onClose={() => setDialog(null)}
           onSave={saveProfile}
         />
@@ -812,6 +907,7 @@ export default function App() {
           profile={dialog.profile}
           screens={state.screens}
           lang={state.lang}
+          currentBackend={state.backend}
           onClose={() => setDialog(null)}
           onSave={saveProfile}
         />
@@ -821,6 +917,7 @@ export default function App() {
           mode="view"
           screens={state.screens}
           lang={state.lang}
+          currentBackend={state.backend}
           onClose={() => setDialog(null)}
           onCreateFromView={() => setDialog({ type: "create" })}
         />

@@ -43,7 +43,9 @@ pub fn run() {
             if !(hidden_launch && settings.tray && tray_ok) {
                 window::show(&handle);
             }
-            if autostart_launch && matches!(session::detect(), session::Desktop::Hyprland) {
+            if autostart_launch
+                && !matches!(session::detect(), session::Desktop::Unsupported)
+            {
                 std::thread::spawn(|| {
                     state::restore_last_profile_on_startup();
                 });

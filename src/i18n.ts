@@ -37,6 +37,10 @@ export interface Messages {
   kdeSettingsHint: string;
   hyprlandSettings: string;
   hyprlandSettingsHint: string;
+  gnomeSettings: string;
+  gnomeSettingsHint: string;
+  niriSettings: string;
+  niriSettingsHint: string;
   displaySettings: string;
   displaySettingsHint: string;
   desktop: string;
@@ -55,6 +59,18 @@ export interface Messages {
   modalViewTitle: string;
   nameLabel: string;
   namePlaceholder: string;
+  backendsLabel: string;
+  backendsHint: string;
+  backendKde: string;
+  backendHyprland: string;
+  backendGnome: string;
+  backendNiri: string;
+  availableIn: string;
+  showHidden: (n: number) => string;
+  hideHidden: (n: number) => string;
+  hiddenSection: string;
+  hiddenHint: string;
+  hiddenBadge: string;
   chooseScreens: string;
   chooseHint: string;
   selected: string;
@@ -73,6 +89,10 @@ export interface Messages {
   toastAutostartOff: string;
   toastTrayOn: string;
   toastTrayOff: string;
+  shareLastProfile: string;
+  shareLastProfileHint: string;
+  toastShareOn: string;
+  toastShareOff: string;
   toastLanguage: string;
   errorApply: string;
   errorSave: string;
@@ -110,7 +130,7 @@ export interface Messages {
 
 const es: Messages = {
   appName: "OnOffScreens",
-  tagline: "Perfiles de monitores para KDE Plasma y Hyprland",
+  tagline: "Perfiles de monitores para KDE Plasma, Hyprland, GNOME y niri",
   tabProfiles: "Perfiles",
   tabOptions: "Opciones",
   detected: "Pantallas detectadas",
@@ -152,6 +172,11 @@ const es: Messages = {
   hyprlandSettings: "Configuración de pantallas de Hyprland",
   hyprlandSettingsHint:
     "Abre nwg-displays o el archivo de configuración de Hyprland.",
+  gnomeSettings: "Configuración de pantallas de GNOME",
+  gnomeSettingsHint: "Abre el panel de pantallas de GNOME.",
+  niriSettings: "Configuración de pantallas de niri",
+  niriSettingsHint:
+    "Abre el archivo de configuración activo de niri.",
   displaySettings: "Configuración de pantallas",
   displaySettingsHint: "Este escritorio no tiene un panel de pantallas compatible.",
   desktop: "Escritorio",
@@ -163,7 +188,7 @@ const es: Messages = {
     "Los perfiles se guardan por un identificador estable del monitor (UUID o EDID): siguen funcionando aunque cambies de puerto.",
   backendErrorTitle: "No se pudieron detectar las pantallas",
   backendErrorHint:
-    "OnOffScreens necesita KDE Plasma con kscreen o Hyprland con hyprctl. Los ajustes y la bandeja siguen disponibles.",
+    "OnOffScreens necesita KDE Plasma con kscreen, Hyprland con hyprctl, GNOME con Mutter o niri con niri msg. Los ajustes y la bandeja siguen disponibles.",
   cancel: "Cancelar",
   save: "Guardar perfil",
   create: "Crear perfil",
@@ -172,6 +197,19 @@ const es: Messages = {
   modalViewTitle: "Pantallas y distribución",
   nameLabel: "Nombre del perfil",
   namePlaceholder: "p. ej. Trabajo, Cine, Solo la tele…",
+  backendsLabel: "Entornos compatibles",
+  backendsHint: "Marca en qué escritorios quieres que aparezca este perfil.",
+  backendKde: "KDE Plasma",
+  backendHyprland: "Hyprland",
+  backendGnome: "GNOME",
+  backendNiri: "niri",
+  availableIn: "Disponible en",
+  showHidden: (n) => `Mostrar ocultos (${n})`,
+  hideHidden: (n) => `Ocultar ocultos (${n})`,
+  hiddenSection: "Perfiles ocultos",
+  hiddenHint:
+    "No están habilitados para este escritorio. Al aplicarlos aquí también se habilitarán para este entorno.",
+  hiddenBadge: "Oculto",
   chooseScreens: "Elige las pantallas que quieres encender",
   chooseHint: "Pulsa una pantalla del mapa para incluirla o quitarla.",
   selected: "seleccionadas",
@@ -190,6 +228,11 @@ const es: Messages = {
   toastAutostartOff: "Arranque automático desactivado",
   toastTrayOn: "Icono de bandeja activado",
   toastTrayOff: "Icono de bandeja desactivado",
+  shareLastProfile: "Mantener el último perfil entre entornos",
+  shareLastProfileHint:
+    "Al iniciar sesión se restaura el último perfil aplicado, aunque se eligiera en otro escritorio. Desactívalo para que cada entorno recuerde su propio último perfil.",
+  toastShareOn: "Último perfil compartido entre entornos",
+  toastShareOff: "Último perfil separado por entorno",
   toastLanguage: "Idioma cambiado",
   errorApply: "No se pudo aplicar el perfil",
   errorSave: "No se pudo guardar el perfil",
@@ -229,7 +272,7 @@ const es: Messages = {
 
 const ca: Messages = {
   appName: "OnOffScreens",
-  tagline: "Perfils de monitors per a KDE Plasma i Hyprland",
+  tagline: "Perfils de monitors per a KDE Plasma, Hyprland, GNOME i niri",
   tabProfiles: "Perfils",
   tabOptions: "Opcions",
   detected: "Pantalles detectades",
@@ -271,6 +314,11 @@ const ca: Messages = {
   hyprlandSettings: "Configuració de pantalles de Hyprland",
   hyprlandSettingsHint:
     "Obre nwg-displays o el fitxer de configuració de Hyprland.",
+  gnomeSettings: "Configuració de pantalles del GNOME",
+  gnomeSettingsHint: "Obre el tauler de pantalles del GNOME.",
+  niriSettings: "Configuració de pantalles de niri",
+  niriSettingsHint:
+    "Obre el fitxer de configuració actiu de niri.",
   displaySettings: "Configuració de pantalles",
   displaySettingsHint: "Aquest escriptori no té un panell de pantalles compatible.",
   desktop: "Escriptori",
@@ -282,7 +330,7 @@ const ca: Messages = {
     "Els perfils es desen per un identificador estable del monitor (UUID o EDID): continuen funcionant encara que canviïs de port.",
   backendErrorTitle: "No s'han pogut detectar les pantalles",
   backendErrorHint:
-    "OnOffScreens necessita KDE Plasma amb kscreen o Hyprland amb hyprctl. Els ajustos i la safata continuen disponibles.",
+    "OnOffScreens necessita KDE Plasma amb kscreen, Hyprland amb hyprctl, GNOME amb Mutter o niri amb niri msg. Els ajustos i la safata continuen disponibles.",
   cancel: "Cancel·la",
   save: "Desa el perfil",
   create: "Crea el perfil",
@@ -291,6 +339,19 @@ const ca: Messages = {
   modalViewTitle: "Pantalles i distribució",
   nameLabel: "Nom del perfil",
   namePlaceholder: "p. ex. Feina, Cinema, Només la tele…",
+  backendsLabel: "Entorns compatibles",
+  backendsHint: "Marca en quins escriptoris vols que aparegui aquest perfil.",
+  backendKde: "KDE Plasma",
+  backendHyprland: "Hyprland",
+  backendGnome: "GNOME",
+  backendNiri: "niri",
+  availableIn: "Disponible a",
+  showHidden: (n) => `Mostra ocults (${n})`,
+  hideHidden: (n) => `Amaga ocults (${n})`,
+  hiddenSection: "Perfils ocults",
+  hiddenHint:
+    "No estan habilitats per a aquest escriptori. En aplicar-los aquí també s'habilitaran per a aquest entorn.",
+  hiddenBadge: "Ocult",
   chooseScreens: "Tria les pantalles que vols encendre",
   chooseHint: "Fes clic en una pantalla del mapa per incloure-la o treure-la.",
   selected: "seleccionades",
@@ -309,6 +370,11 @@ const ca: Messages = {
   toastAutostartOff: "Inici automàtic desactivat",
   toastTrayOn: "Icona de safata activada",
   toastTrayOff: "Icona de safata desactivada",
+  shareLastProfile: "Mantén l'últim perfil entre entorns",
+  shareLastProfileHint:
+    "En iniciar sessió es restaura l'últim perfil aplicat, encara que s'hagués triat en un altre escriptori. Desactiva-ho perquè cada entorn recordi el seu propi últim perfil.",
+  toastShareOn: "Últim perfil compartit entre entorns",
+  toastShareOff: "Últim perfil separat per entorn",
   toastLanguage: "Idioma canviat",
   errorApply: "No s'ha pogut aplicar el perfil",
   errorSave: "No s'ha pogut desar el perfil",
@@ -348,7 +414,7 @@ const ca: Messages = {
 
 const en: Messages = {
   appName: "OnOffScreens",
-  tagline: "Display profiles for KDE Plasma and Hyprland",
+  tagline: "Display profiles for KDE Plasma, Hyprland, GNOME and niri",
   tabProfiles: "Profiles",
   tabOptions: "Options",
   detected: "Detected screens",
@@ -389,6 +455,10 @@ const en: Messages = {
   hyprlandSettings: "Hyprland display settings",
   hyprlandSettingsHint:
     "Open nwg-displays or Hyprland's configuration file.",
+  gnomeSettings: "GNOME display settings",
+  gnomeSettingsHint: "Open GNOME's display panel.",
+  niriSettings: "niri display settings",
+  niriSettingsHint: "Open niri's active configuration file.",
   displaySettings: "Display settings",
   displaySettingsHint: "This desktop has no compatible display panel.",
   desktop: "Desktop",
@@ -400,7 +470,7 @@ const en: Messages = {
     "Profiles are stored by a stable monitor identifier (UUID or EDID), so they keep working even if you change ports.",
   backendErrorTitle: "Screens could not be detected",
   backendErrorHint:
-    "OnOffScreens needs KDE Plasma with kscreen or Hyprland with hyprctl. Settings and the tray remain available.",
+    "OnOffScreens needs KDE Plasma with kscreen, Hyprland with hyprctl, GNOME with Mutter or niri with niri msg. Settings and the tray remain available.",
   cancel: "Cancel",
   save: "Save profile",
   create: "Create profile",
@@ -409,6 +479,19 @@ const en: Messages = {
   modalViewTitle: "Screens and layout",
   nameLabel: "Profile name",
   namePlaceholder: "e.g. Work, Cinema, TV only…",
+  backendsLabel: "Supported environments",
+  backendsHint: "Tick the desktops where this profile should appear.",
+  backendKde: "KDE Plasma",
+  backendHyprland: "Hyprland",
+  backendGnome: "GNOME",
+  backendNiri: "niri",
+  availableIn: "Available in",
+  showHidden: (n) => `Show hidden (${n})`,
+  hideHidden: (n) => `Hide hidden (${n})`,
+  hiddenSection: "Hidden profiles",
+  hiddenHint:
+    "Not enabled for this desktop. Applying one here also enables it for this environment.",
+  hiddenBadge: "Hidden",
   chooseScreens: "Choose the screens to turn on",
   chooseHint: "Click a screen in the map to include or remove it.",
   selected: "selected",
@@ -427,6 +510,11 @@ const en: Messages = {
   toastAutostartOff: "Autostart disabled",
   toastTrayOn: "Tray icon enabled",
   toastTrayOff: "Tray icon disabled",
+  shareLastProfile: "Keep the last profile across environments",
+  shareLastProfileHint:
+    "On login the last applied profile is restored even if it was chosen on another desktop. Turn this off so each environment remembers its own last profile.",
+  toastShareOn: "Last profile shared across environments",
+  toastShareOff: "Last profile kept per environment",
   toastLanguage: "Language changed",
   errorApply: "Could not apply the profile",
   errorSave: "Could not save the profile",
@@ -463,6 +551,23 @@ const en: Messages = {
   toastReconfigured: "Displays reconfigured",
   errorReconfigure: "Could not reconfigure the displays",
 };
+
+export const BACKEND_CODES = ["kde", "hyprland", "gnome", "niri"] as const;
+
+export function backendLabel(code: string, t: Messages): string {
+  switch (code) {
+    case "kde":
+      return t.backendKde;
+    case "hyprland":
+      return t.backendHyprland;
+    case "gnome":
+      return t.backendGnome;
+    case "niri":
+      return t.backendNiri;
+    default:
+      return code;
+  }
+}
 
 export function messages(lang: string | undefined): Messages {
   if (lang === "es") return es;

@@ -6,6 +6,8 @@ use std::process::Command;
 pub enum Desktop {
     Kde,
     Hyprland,
+    Gnome,
+    Niri,
     Unsupported,
 }
 
@@ -14,6 +16,8 @@ impl Desktop {
         match self {
             Desktop::Kde => "kde",
             Desktop::Hyprland => "hyprland",
+            Desktop::Gnome => "gnome",
+            Desktop::Niri => "niri",
             Desktop::Unsupported => "unsupported",
         }
     }
@@ -22,6 +26,8 @@ impl Desktop {
         match self {
             Desktop::Kde => "KDE Plasma",
             Desktop::Hyprland => "Hyprland",
+            Desktop::Gnome => "GNOME",
+            Desktop::Niri => "niri",
             Desktop::Unsupported => "Unsupported",
         }
     }
@@ -55,16 +61,27 @@ fn contains_ignore_case(value: &str, needle: &str) -> bool {
 fn detect_from(
     xdg_current_desktop: &str,
     kde_full_session: bool,
+    gnome_desktop_session: bool,
     desktop_session: &str,
     has_hyprland_signature: bool,
     has_hyprctl: bool,
     has_kscreen: bool,
+    has_gnome_shell: bool,
+    has_niri_signature: bool,
+    has_niri: bool,
 ) -> Desktop {
     let hyprland_env = has_hyprland_signature
         || has_desktop_token(xdg_current_desktop, &["hyprland"])
         || contains_ignore_case(desktop_session, "hyprland");
     if hyprland_env {
         return Desktop::Hyprland;
+    }
+
+    let niri_env = has_niri_signature
+        || has_desktop_token(xdg_current_desktop, &["niri"])
+        || contains_ignore_case(desktop_session, "niri");
+    if niri_env {
+        return Desktop::Niri;
     }
 
     let kde_env = kde_full_session
@@ -75,6 +92,14 @@ fn detect_from(
         return Desktop::Kde;
     }
 
+    let gnome_env = gnome_desktop_session
+        || has_desktop_token(xdg_current_desktop, &["gnome"])
+        || contains_ignore_case(desktop_session, "gnome")
+        || contains_ignore_case(desktop_session, "ubuntu");
+    if gnome_env {
+        return Desktop::Gnome;
+    }
+
     // Fallbacks for sessions that do not advertise XDG_CURRENT_DESKTOP.
     // Inside Hyprland hyprctl only works when the compositor is running, and
     // both tools can be installed at the same time, so prefer Hyprland if its
@@ -83,6 +108,10 @@ fn detect_from(
         Desktop::Kde
     } else if has_hyprctl {
         Desktop::Hyprland
+    } else if has_gnome_shell {
+        Desktop::Gnome
+    } else if has_niri {
+        Desktop::Niri
     } else {
         Desktop::Unsupported
     }
@@ -90,16 +119,31 @@ fn detect_from(
 
 /// Detect the active desktop session at runtime. The environment variables are
 /// the primary source of truth because the same AppImage can be launched from
-/// KDE, Hyprland or another session without reinstalling anything.
+/// KDE, Hyprland, GNOME or another session without reinstalling anything.
 pub fn detect() -> Desktop {
     if let Ok(forced) = env::var("ONOFFSCREENS_BACKEND") {
         match forced.trim().to_ascii_lowercase().as_str() {
             "kde" | "plasma" => return Desktop::Kde,
             "hyprland" | "hypr" => return Desktop::Hyprland,
+            "gnome" | "mutter" | "gnome-shell" => return Desktop::Gnome,
+            "niri" => return Desktop::Niri,
             "unsupported" | "none" => return Desktop::Unsupported,
             _ => {}
         }
     }
+
+    let desktop_session = {
+        let mut value = env::var("DESKTOP_SESSION").unwrap_or_default();
+        if let Ok(session) = env::var("XDG_SESSION_DESKTOP") {
+            if !session.is_empty() {
+                if !value.is_empty() {
+                    value.push(':');
+                }
+                value.push_str(&session);
+            }
+        }
+        value
+    };
 
     detect_from(
         &env::var("XDG_CURRENT_DESKTOP").unwrap_or_default(),
@@ -107,11 +151,38 @@ pub fn detect() -> Desktop {
             || env::var("KDE_FULL_SESSION")
                 .map(|value| value.eq_ignore_ascii_case("true"))
                 .unwrap_or(false),
-        &env::var("DESKTOP_SESSION").unwrap_or_default(),
+        env::var_os("GNOME_DESKTOP_SESSION_ID")
+            .map(|value| !value.is_empty())
+            .unwrap_or(false),
+        &desktop_session,
         env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some(),
         binary_in_path("hyprctl"),
         binary_in_path("kscreen-doctor"),
+        binary_in_path("gnome-shell"),
+        env::var_os("NIRI_SOCKET").is_some(),
+        binary_in_path("niri"),
     )
+}
+
+/// Directory where niri keeps its default configuration. Shells such as DMS
+/// include their own files from the main config, so opening the main config is
+/// independent of the shell in use.
+pub fn niri_config_dir() -> std::path::PathBuf {
+    dirs::config_dir()
+        .or_else(|| dirs::home_dir().map(|home| home.join(".config")))
+        .unwrap_or_else(|| std::path::PathBuf::from("."))
+        .join("niri")
+}
+
+pub fn niri_active_config_path() -> Option<std::path::PathBuf> {
+    if let Some(path) = env::var_os("NIRI_CONFIG") {
+        let path = std::path::PathBuf::from(path);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+    let path = niri_config_dir().join("config.kdl");
+    path.is_file().then_some(path)
 }
 
 /// Directory where Hyprland keeps its default configuration. Custom shells
@@ -252,39 +323,152 @@ mod tests {
     #[test]
     fn detects_hyprland_from_environment() {
         assert_eq!(
-            detect_from("Hyprland", false, "hyprland-uwsm", true, true, true),
+            detect_from(
+                "Hyprland",
+                false,
+                false,
+                "hyprland-uwsm",
+                true,
+                true,
+                true,
+                true,
+                false,
+                true
+            ),
             Desktop::Hyprland
         );
         assert_eq!(
-            detect_from("", false, "", true, false, false),
+            detect_from("", false, false, "", true, false, false, false, false, false),
             Desktop::Hyprland
+        );
+    }
+
+    #[test]
+    fn detects_niri_from_environment() {
+        assert_eq!(
+            detect_from(
+                "niri",
+                false,
+                false,
+                "/usr/share/wayland-sessions/niri.desktop",
+                false,
+                true,
+                true,
+                true,
+                true,
+                true
+            ),
+            Desktop::Niri
+        );
+        assert_eq!(
+            detect_from("", false, false, "", false, true, true, true, true, true),
+            Desktop::Niri
         );
     }
 
     #[test]
     fn detects_kde_from_environment() {
         assert_eq!(
-            detect_from("KDE", true, "plasma", false, true, false),
+            detect_from(
+                "KDE",
+                true,
+                false,
+                "plasma",
+                false,
+                true,
+                false,
+                true,
+                false,
+                false
+            ),
             Desktop::Kde
         );
         assert_eq!(
-            detect_from("KDE", false, "plasmawayland", false, false, true),
+            detect_from(
+                "KDE",
+                false,
+                false,
+                "plasmawayland",
+                false,
+                false,
+                true,
+                true,
+                false,
+                false
+            ),
             Desktop::Kde
+        );
+    }
+
+    #[test]
+    fn detects_gnome_from_environment() {
+        assert_eq!(
+            detect_from(
+                "GNOME",
+                false,
+                false,
+                "/usr/share/wayland-sessions/gnome.desktop:GNOME",
+                false,
+                true,
+                true,
+                true,
+                false,
+                false
+            ),
+            Desktop::Gnome
+        );
+        assert_eq!(
+            detect_from(
+                "ubuntu:GNOME",
+                false,
+                false,
+                "ubuntu",
+                false,
+                true,
+                true,
+                true,
+                false,
+                false
+            ),
+            Desktop::Gnome
+        );
+        assert_eq!(
+            detect_from("", false, true, "", false, false, false, false, false, false),
+            Desktop::Gnome
         );
     }
 
     #[test]
     fn detects_installed_tools_as_fallback() {
         assert_eq!(
-            detect_from("GNOME", false, "gnome", false, false, true),
+            detect_from("", false, false, "", false, false, true, true, false, false),
             Desktop::Kde
         );
         assert_eq!(
-            detect_from("GNOME", false, "gnome", false, true, false),
+            detect_from("", false, false, "", false, true, false, true, false, false),
             Desktop::Hyprland
         );
         assert_eq!(
-            detect_from("GNOME", false, "gnome", false, false, false),
+            detect_from("", false, false, "", false, false, false, true, false, false),
+            Desktop::Gnome
+        );
+        assert_eq!(
+            detect_from("", false, false, "", false, false, false, false, false, true),
+            Desktop::Niri
+        );
+        assert_eq!(
+            detect_from(
+                "",
+                false,
+                false,
+                "",
+                false,
+                false,
+                false,
+                false,
+                false,
+                false
+            ),
             Desktop::Unsupported
         );
     }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Profile, ProfileInput, Screen } from "../types";
-import { messages } from "../i18n";
+import { BACKEND_CODES, backendLabel, messages } from "../i18n";
 import { Modal } from "./Modal";
 import { ScreenMap } from "./ScreenMap";
 import {
@@ -18,6 +18,7 @@ interface Props {
   profile?: Profile;
   screens: Screen[];
   lang: string;
+  currentBackend: string;
   onClose: () => void;
   onSave?: (input: ProfileInput) => Promise<void>;
   onCreateFromView?: () => void;
@@ -28,6 +29,7 @@ export function ProfileModal({
   profile,
   screens,
   lang,
+  currentBackend,
   onClose,
   onSave,
   onCreateFromView,
@@ -37,6 +39,14 @@ export function ProfileModal({
   const [selected, setSelected] = useState<Set<string>>(() => {
     if (mode === "edit" && profile) return new Set(profile.screens);
     return new Set(screens.map((screen) => screen.uuid));
+  });
+  const [backends, setBackends] = useState<Set<string>>(() => {
+    if (mode === "edit" && profile) return new Set(profile.backends);
+    return new Set(
+      BACKEND_CODES.includes(currentBackend as (typeof BACKEND_CODES)[number])
+        ? [currentBackend]
+        : [],
+    );
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,10 +78,19 @@ export function ProfileModal({
     });
   };
 
+  const toggleBackend = (code: string) => {
+    setBackends((current) => {
+      const next = new Set(current);
+      if (next.has(code)) next.delete(code);
+      else next.add(code);
+      return next;
+    });
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving || !onSave) return;
-    if (!name.trim() || selected.size === 0) return;
+    if (!name.trim() || selected.size === 0 || backends.size === 0) return;
     setSaving(true);
     setError(null);
     try {
@@ -79,6 +98,7 @@ export function ProfileModal({
         id: profile?.id,
         name: name.trim(),
         screens: [...selected],
+        backends: BACKEND_CODES.filter((code) => backends.has(code)),
       });
     } catch (err) {
       setError(String(err));
@@ -136,6 +156,38 @@ export function ProfileModal({
                 required
               />
             </label>
+          )}
+
+          {mode !== "view" && (
+            <div className="field backend-field">
+              <span className="field-label">{t.backendsLabel}</span>
+              <div
+                className="backend-grid"
+                role="group"
+                aria-label={t.backendsLabel}
+              >
+                {BACKEND_CODES.map((code) => {
+                  const checked = backends.has(code);
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      className={`backend-option ${checked ? "is-on" : ""}`}
+                      aria-pressed={checked}
+                      onClick={() => toggleBackend(code)}
+                    >
+                      <span
+                        className={`screen-checkbox ${checked ? "is-on" : ""}`}
+                      >
+                        {checked && <CheckIcon size={13} strokeWidth={2.8} />}
+                      </span>
+                      <span>{backendLabel(code, t)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="field-hint">{t.backendsHint}</p>
+            </div>
           )}
 
           <div className="map-heading">
@@ -243,7 +295,12 @@ export function ProfileModal({
               <button
                 type="submit"
                 className="btn btn-primary"
-                disabled={saving || !name.trim() || selected.size === 0}
+                disabled={
+                  saving ||
+                  !name.trim() ||
+                  selected.size === 0 ||
+                  backends.size === 0
+                }
               >
                 {mode === "edit" ? <CheckIcon size={17} /> : <PlusIcon size={17} />}
                 {saving ? "…" : mode === "edit" ? t.save : t.create}

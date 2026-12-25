@@ -38,6 +38,18 @@ pub fn hyprland_state_path() -> PathBuf {
     state_dir().join("hyprland.json")
 }
 
+/// Last known GNOME/Mutter mode, scale and rotation per monitor so a screen
+/// disabled by a profile can be enabled again with the same settings.
+pub fn gnome_state_path() -> PathBuf {
+    state_dir().join("gnome.json")
+}
+
+/// Last known niri mode, scale, rotation and VRR per monitor so a screen
+/// disabled by a profile can be enabled again with the same settings.
+pub fn niri_state_path() -> PathBuf {
+    state_dir().join("niri.json")
+}
+
 pub fn autostart_path() -> PathBuf {
     autostart_dir().join("onoffscreens.desktop")
 }
